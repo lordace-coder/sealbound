@@ -1,0 +1,20 @@
+# Sealbound · The Hollow Choir
+
+Playable alpha of an original top-down cooperative dungeon RPG. Godot 4 client; authoritative Go module in the existing Zodiac backend. Android controls are the primary layout. This is a vertical slice, not the full production game described in the master specification.
+
+Open `project.godot` with Godot 4.7.2, or run `Launch.ps1`. A Windows executable is in the adjacent Build folder when exported. Choose Practice for a local test, or Play Online for shared Zodiac sign-in. Online requires the Sealbound server module to be deployed; a healthy Zodiac `/healthz` alone does not confirm that deployment.
+
+Two players are supported; parties can contain one to four. Leave the adventure code blank to create a private run. Share the code or invite an accepted Zodiac friend while at the sanctuary. Choose your job before joining. Returning members keep their original build.
+
+Left analog moves. Drag right analog to aim and attack; release to stop. Tap right analog for L and Heavy/Focus for H to compose unlocked combos. Dodge and the four equipped abilities have separate buttons. Open Combos for recipes. Desktop: WASD, mouse aim, LMB attack, Space dodge, E interact, 1–4 skills, Q tonic, F ration, R rest, Tab Ways, I bag. Menus do not pause an online world.
+
+The eastern gate advances only after every wave is cleared. The minimap shows party members and enemies. Armor, weapons and charms can be compared and equipped at the sanctuary. Bag, vault and merchant stock belong to this adventure. Four total wipes exhaust three recoveries and archive the run.
+
+## Build and validation
+
+Windows: `godot --headless --path . --export-release "Windows Desktop" ../Build/Sealbound.exe` with matching templates installed.
+
+Android: use the hosted **Sealbound Android build** action in the Sealbound repository. It follows the existing Zodiac action and installs the Android toolchain on GitHub. See ANDROID_BUILD.md for artifacts and optional signing secrets. No local Android SDK/JDK is required for this route. Local export uses Java 17 and Android 36/build tools 36.1.0, matching the existing Zodiac Godot 4.7.2 setup. Physical device verification remains outstanding.
+
+
+Tests: `godot --headless --path . --script tests/simulation_test.gd`, then `tests/touch_test.gd` and `tests/expansion_test.gd`. Rendering tests `tests/visual_test.gd` and `tests/menu_test.gd` require a graphics display. Backend tests are documented in MULTIPLAYER.md.

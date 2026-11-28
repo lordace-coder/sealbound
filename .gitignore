@@ -1,0 +1,11 @@
+.godot/
+evidence/
+export_credentials.cfg
+android/build/
+*.keystore
+*.tmp
+
+builds/
+godot.zip
+templates.tpz
+Godot_v*_linux.x86_64

@@ -1,0 +1,185 @@
+name: Sealbound Android build
+
+# Builds an installable Android APK on GitHub's servers (nothing Android-related is needed locally).
+# Run it from the Actions tab ("Run workflow"), or it runs on every push to main.
+# See ANDROID_BUILD.md for how to download/install the APK and how to add a permanent signing key.
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**/*.md"]
+  pull_request:
+    paths-ignore: ["**/*.md"]
+  workflow_dispatch:
+
+concurrency:
+  group: sealbound-android-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: "4.7.2"
+  GODOT_CHANNEL: stable
+  # Taken from Godot 4.7.2's own platform/android/java/app/config.gradle.
+  ANDROID_BUILD_TOOLS: "36.1.0"
+  ANDROID_PLATFORM: "android-36"
+
+jobs:
+  # Fast check of the game rules (the Sealbound simulation, touch and expansion suites). Same suite you run locally.
+  test:
+    name: Rules tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Godot
+        run: |
+          curl -sSL -f -o godot.zip "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-${GODOT_CHANNEL}/Godot_v${GODOT_VERSION}-${GODOT_CHANNEL}_linux.x86_64.zip"
+          unzip -q godot.zip
+          sudo mv "Godot_v${GODOT_VERSION}-${GODOT_CHANNEL}_linux.x86_64" /usr/local/bin/godot
+          godot --version
+
+      - name: Import project
+        # Exits non-zero on some runners even when it worked; the next step fails if the import really failed.
+        run: godot --headless --editor --import --quit
+
+      - name: Engine tests (exit code = number of failed checks)
+        run: |
+          godot --headless --script tests/simulation_test.gd
+          godot --headless --script tests/touch_test.gd
+          godot --headless --script tests/expansion_test.gd
+
+  android:
+    name: Android APK
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      HAS_RELEASE_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android SDK (platform-tools, build-tools, platform)
+        uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools build-tools;${{ env.ANDROID_BUILD_TOOLS }} platforms;${{ env.ANDROID_PLATFORM }}"
+
+      - name: Install Godot
+        run: |
+          curl -sSL -f -o godot.zip "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-${GODOT_CHANNEL}/Godot_v${GODOT_VERSION}-${GODOT_CHANNEL}_linux.x86_64.zip"
+          unzip -q godot.zip
+          sudo mv "Godot_v${GODOT_VERSION}-${GODOT_CHANNEL}_linux.x86_64" /usr/local/bin/godot
+          godot --version
+
+      # The full export-template download is ~1.3 GB, so keep only the Android part and cache it.
+      - name: Cache Android export templates
+        id: templates
+        uses: actions/cache@v6
+        with:
+          path: ~/.local/share/godot/export_templates/${{ env.GODOT_VERSION }}.${{ env.GODOT_CHANNEL }}
+          key: godot-android-templates-${{ env.GODOT_VERSION }}-${{ env.GODOT_CHANNEL }}
+
+      - name: Download Android export templates
+        if: steps.templates.outputs.cache-hit != 'true'
+        run: |
+          curl -sSL -f -o templates.tpz "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-${GODOT_CHANNEL}/Godot_v${GODOT_VERSION}-${GODOT_CHANNEL}_export_templates.tpz"
+          DEST="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_CHANNEL}"
+          mkdir -p tpl "$DEST"
+          unzip -q templates.tpz 'templates/android_*' 'templates/version.txt' -d tpl
+          mv tpl/templates/* "$DEST/"
+          rm -rf templates.tpz tpl
+          ls -la "$DEST"
+
+      - name: Check the Android toolchain
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME"
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls "$ANDROID_HOME/build-tools" "$ANDROID_HOME/platform-tools/adb"
+          test -x "$ANDROID_HOME/build-tools/${ANDROID_BUILD_TOOLS}/apksigner"
+
+      - name: Point Godot at the Android SDK and Java
+        run: |
+          mkdir -p ~/.config/godot
+          cat > ~/.config/godot/editor_settings-4.7.tres <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/java_sdk_path = "${JAVA_HOME}"
+          export/android/android_sdk_path = "${ANDROID_HOME}"
+          EOF
+
+      # Phones only update an app if it's signed with the SAME key. With the ANDROID_KEYSTORE_BASE64 secret
+      # (see ANDROID_BUILD.md) every build uses your permanent key; without it a throw-away debug
+      # key is made each run, which is fine for trying the game but needs uninstalling the old build first.
+      - name: Prepare signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          KS="$RUNNER_TEMP/android.keystore"
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$KS"
+            PASS="$KEYSTORE_PASS"
+            ALIAS="$KEY_ALIAS"
+            echo "Using the permanent signing key from repository secrets." >> "$GITHUB_STEP_SUMMARY"
+          else
+            PASS="android"
+            ALIAS="androiddebugkey"
+            keytool -genkeypair -keystore "$KS" -storepass "$PASS" -keypass "$PASS" -alias "$ALIAS" \
+              -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+            echo "No signing secrets found: built with a temporary debug key (uninstall the old app before installing a new build)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          {
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$KS"
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=$ALIAS"
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=$PASS"
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$KS"
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_USER=$ALIAS"
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=$PASS"
+          } >> "$GITHUB_ENV"
+
+      - name: Set the app version code from the run number
+        # Android only installs a build over an older one if its version code is higher.
+        run: sed -i "s/^version\/code=.*/version\/code=${GITHUB_RUN_NUMBER}/" export_presets.cfg
+
+      - name: Import project
+        run: godot --headless --editor --import --quit
+
+      - name: Export debug APK
+        run: |
+          mkdir -p builds
+          godot --headless --export-debug "Android" builds/sealbound-debug.apk
+          test -s builds/sealbound-debug.apk
+
+      - name: Export release APK (only when your signing key is set up)
+        if: env.HAS_RELEASE_KEY == 'true'
+        run: |
+          godot --headless --export-release "Android" builds/sealbound-release.apk
+          test -s builds/sealbound-release.apk
+
+      - name: Show result
+        run: |
+          ls -lh builds
+          {
+            echo ""
+            echo "### APKs"
+            for f in builds/*.apk; do echo "- \`$(basename "$f")\` ($(du -h "$f" | cut -f1))"; done
+            echo ""
+            echo "Download them from the **Artifacts** section at the bottom of this page."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sealbound-android
+          path: builds/*.apk
+          if-no-files-found: error
+          retention-days: 30

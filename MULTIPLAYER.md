@@ -1,0 +1,11 @@
+# Online multiplayer
+
+No LAN hosting path. The client targets https://game.chainflow.dev and reuses Zodiac guest/email login. A local loopback URL is accepted for development tests only. WebSocket `/v1/sealbound/play` takes a protocol-1 hello with the auth token in its body, never the URL. Server room capacity is four, with no minimum beyond one. Two players can create, join, fight and reconnect.
+
+One room simulation ticks at 30 Hz and publishes snapshots at 15 Hz. It serializes each snapshot once and distributes the identical bytes to all room clients. Enemies, aggro, zones, projectiles, HP, respawns, loot and wave numbers therefore come from one authority. Local interpolation can make rendered positions differ briefly under latency; decisions do not diverge into separate client AI worlds. A two-client test compares enemy/zone/wave state at a matching revision.
+
+Joining a new party requires the private 128-bit adventure code and sanctuary room, with capacity available. Returning original members retain their build. Disconnects stop rewarding absent members. Original member state is stored in the adventure. Reconnect does not create a new character. The alpha uses full snapshots and basic movement reconciliation; lag compensation, low-bandwidth delta snapshots, region matchmaking and hostile-network/load tests remain open.
+
+Friends reuse Zodiac's existing friendships, requests and ZD-XXXXXX codes. The module adapts the existing social store, rather than creating a second friend graph. Accept/decline/remove and existing contacts work across games. Only accepted friends can receive an expedition invite; the sender must belong to an active adventure at its sanctuary. Invites expire in 15 minutes and disappear if the friendship is removed. Join still validates sanctuary and capacity. Invites are fetched on refresh, not pushed as real-time notifications.
+
+Backend tests: `go test ./...` and `go vet ./...`. Set `SEALBOUND_TEST_DATABASE_URL` to an isolated PostgreSQL test database to exercise real existing auth, friendships, leases and save revisions. General Zodiac DB tests use their separate `TEST_DATABASE_URL`; do not point either variable at production. Local tests used PostgreSQL port 55473 and test databases independent of the user's existing database.

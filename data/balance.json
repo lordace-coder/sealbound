@@ -1,0 +1,1224 @@
+{
+  "version": 1,
+  "rules": {
+    "seals": 3,
+    "speed": 205,
+    "dodge_cost": 24,
+    "dodge_duration": 0.22,
+    "dodge_cooldown": 0.65,
+    "rest_seconds": 15,
+    "hunger_per_second": 0.018,
+    "xp_base": 55,
+    "skill_points_per_level": 3,
+    "max_players": 4,
+    "port": 24771,
+    "snapshot_hz": 15
+  },
+  "jobs": {
+    "Warrior": {
+      "hp": 140,
+      "mana": 65,
+      "stamina": 110,
+      "attack": 25,
+      "color": "e8d8b4",
+      "weapon": "Choir cleaver",
+      "ability": "cleave",
+      "way": "Warrior",
+      "related": [
+        "Guardian",
+        "Berserker"
+      ],
+      "innate": "Balanced: +10 stamina",
+      "playable": true
+    },
+    "Archer": {
+      "hp": 100,
+      "mana": 80,
+      "stamina": 120,
+      "attack": 22,
+      "color": "91ce9e",
+      "weapon": "Reed longbow",
+      "ability": "volley",
+      "way": "Archer",
+      "related": [
+        "Assassin",
+        "Mage"
+      ],
+      "innate": "Fleet: +12 movement speed",
+      "playable": true
+    },
+    "Mage": {
+      "hp": 85,
+      "mana": 140,
+      "stamina": 90,
+      "attack": 29,
+      "color": "a2bdf4",
+      "weapon": "Tuning staff",
+      "ability": "fireball",
+      "way": "Mage",
+      "related": [
+        "Battlemage",
+        "Summoner"
+      ],
+      "innate": "Deep well: enhanced mana recovery",
+      "playable": true
+    },
+    "Guardian": {
+      "hp": 180,
+      "mana": 60,
+      "stamina": 110,
+      "attack": 19,
+      "color": "c6b8dd",
+      "weapon": "Bell shield",
+      "ability": "aegis",
+      "way": "Guardian",
+      "related": [
+        "Warrior",
+        "Cleric"
+      ],
+      "innate": "Planned: protection affinity",
+      "playable": false
+    },
+    "Berserker": {
+      "hp": 150,
+      "mana": 45,
+      "stamina": 120,
+      "attack": 31,
+      "color": "e28a78",
+      "weapon": "Split axe",
+      "ability": "rupture",
+      "way": "Berserker",
+      "related": [
+        "Warrior",
+        "Assassin"
+      ],
+      "innate": "Planned: low-health fury",
+      "playable": false
+    },
+    "Battlemage": {
+      "hp": 120,
+      "mana": 110,
+      "stamina": 100,
+      "attack": 25,
+      "color": "d7a5ed",
+      "weapon": "Rune blade",
+      "ability": "nova",
+      "way": "Battlemage",
+      "related": [
+        "Warrior",
+        "Mage"
+      ],
+      "innate": "Planned: enchanted strikes",
+      "playable": false
+    },
+    "Assassin": {
+      "hp": 90,
+      "mana": 70,
+      "stamina": 140,
+      "attack": 27,
+      "color": "b2a8db",
+      "weapon": "Twin needles",
+      "ability": "blink",
+      "way": "Assassin",
+      "related": [
+        "Archer",
+        "Berserker"
+      ],
+      "innate": "Planned: exposed-target criticals",
+      "playable": false
+    },
+    "Cleric": {
+      "hp": 115,
+      "mana": 130,
+      "stamina": 95,
+      "attack": 20,
+      "color": "f2e1a8",
+      "weapon": "Votive mace",
+      "ability": "mend",
+      "way": "Cleric",
+      "related": [
+        "Guardian",
+        "Mage"
+      ],
+      "innate": "Planned: recovery affinity",
+      "playable": false
+    },
+    "Summoner": {
+      "hp": 95,
+      "mana": 140,
+      "stamina": 90,
+      "attack": 22,
+      "color": "89d6c7",
+      "weapon": "Wisp reliquary",
+      "ability": "summon",
+      "way": "Summoner",
+      "related": [
+        "Mage",
+        "Cleric"
+      ],
+      "innate": "Planned: bound companions",
+      "playable": false
+    }
+  },
+  "skills": {
+    "cleave": {
+      "name": "Crescent Oath",
+      "way": "Warrior",
+      "type": "active",
+      "description": "A broad cutting arc; upgrades widen reach.",
+      "cost": 14,
+      "resource": "stamina",
+      "cooldown": 3,
+      "power": 1.8
+    },
+    "volley": {
+      "name": "Splinter Choir",
+      "way": "Archer",
+      "type": "active",
+      "description": "A fan of piercing arrows; upgrades add arrows.",
+      "cost": 18,
+      "resource": "mana",
+      "cooldown": 4,
+      "power": 1.1
+    },
+    "fireball": {
+      "name": "Cinder Psalm",
+      "way": "Mage",
+      "type": "active",
+      "description": "An explosive cinder; upgrades increase blast radius.",
+      "cost": 20,
+      "resource": "mana",
+      "cooldown": 3.5,
+      "power": 1.8
+    },
+    "aegis": {
+      "name": "Borrowed Dawn",
+      "way": "Guardian",
+      "type": "active",
+      "description": "Shield nearby allies for six seconds.",
+      "cost": 22,
+      "resource": "mana",
+      "cooldown": 10,
+      "power": 30
+    },
+    "rupture": {
+      "name": "Blood Toll",
+      "way": "Berserker",
+      "type": "active",
+      "description": "A powerful close shockwave; costs stamina.",
+      "cost": 30,
+      "resource": "stamina",
+      "cooldown": 6,
+      "power": 2.8
+    },
+    "nova": {
+      "name": "Resonance",
+      "way": "Battlemage",
+      "type": "active",
+      "description": "A circular interrupt around the caster.",
+      "cost": 26,
+      "resource": "mana",
+      "cooldown": 7,
+      "power": 1.7
+    },
+    "blink": {
+      "name": "Ghost Step",
+      "way": "Assassin",
+      "type": "active",
+      "description": "Invulnerable dash toward your aim.",
+      "cost": 20,
+      "resource": "mana",
+      "cooldown": 5,
+      "power": 1
+    },
+    "mend": {
+      "name": "Kindle Life",
+      "way": "Cleric",
+      "type": "active",
+      "description": "Heal actual missing health in a nearby circle.",
+      "cost": 26,
+      "resource": "mana",
+      "cooldown": 8,
+      "power": 32
+    },
+    "summon": {
+      "name": "Lantern Familiar",
+      "way": "Summoner",
+      "type": "active",
+      "description": "Bind a pursuing wisp for twelve seconds.",
+      "cost": 30,
+      "resource": "mana",
+      "cooldown": 14,
+      "power": 12
+    },
+    "endurance": {
+      "name": "Iron Lungs",
+      "way": "Warrior",
+      "type": "passive",
+      "description": "Reduce fatigue accumulation by 18% per rank."
+    },
+    "precision": {
+      "name": "Fletched Fate",
+      "way": "Archer",
+      "type": "passive",
+      "description": "Increase basic attack damage by 8% per rank."
+    },
+    "meditation": {
+      "name": "Still Waters",
+      "way": "Mage",
+      "type": "passive",
+      "description": "Add 1 mana regeneration per second per rank."
+    },
+    "bastion": {
+      "name": "Living Bastion",
+      "way": "Guardian",
+      "type": "passive",
+      "description": "Reduce incoming damage by 7% per rank."
+    },
+    "fury": {
+      "name": "Defiant Heart",
+      "way": "Berserker",
+      "type": "passive",
+      "description": "Deal extra damage below half health."
+    },
+    "enchantment": {
+      "name": "Rune Temper",
+      "way": "Battlemage",
+      "type": "passive",
+      "description": "Increase all attack damage by 6% per rank."
+    },
+    "celerity": {
+      "name": "Weightless",
+      "way": "Assassin",
+      "type": "passive",
+      "description": "Add 8 movement speed per rank."
+    },
+    "grace": {
+      "name": "Second Dawn",
+      "way": "Cleric",
+      "type": "passive",
+      "description": "Increase healing received by 10% per rank."
+    },
+    "bond": {
+      "name": "Patient Light",
+      "way": "Summoner",
+      "type": "passive",
+      "description": "Increase familiar damage by 25% per rank."
+    }
+  },
+  "monsters": {
+    "husk": {
+      "name": "Drowned Cantor",
+      "hp": 78.0,
+      "speed": 85,
+      "damage": 13,
+      "xp": 18,
+      "range": 45,
+      "windup": 0.65,
+      "color": "b89d88"
+    },
+    "skulk": {
+      "name": "Reed Knife",
+      "hp": 54.0,
+      "speed": 126,
+      "damage": 10,
+      "xp": 17,
+      "range": 42,
+      "windup": 0.45,
+      "color": "acb88a"
+    },
+    "moth": {
+      "name": "Glass Moth",
+      "hp": 48.0,
+      "speed": 75,
+      "damage": 12,
+      "xp": 20,
+      "range": 330,
+      "windup": 0.9,
+      "color": "a5bcde"
+    },
+    "elite": {
+      "name": "Tithe Collector",
+      "hp": 276.0,
+      "speed": 78,
+      "damage": 24,
+      "xp": 75,
+      "range": 70,
+      "windup": 0.9,
+      "color": "d7b578"
+    },
+    "boss": {
+      "name": "THE HOLLOW CHOIR",
+      "hp": 1050,
+      "speed": 40,
+      "damage": 30,
+      "xp": 260,
+      "range": 100,
+      "windup": 1.1,
+      "color": "d9b878"
+    }
+  },
+  "rooms": [
+    {
+      "name": "The Last Ember",
+      "subtitle": "SANCTUARY \u00b7 a bell that still remembers warmth",
+      "type": "sanctuary",
+      "enemies": [],
+      "obstacles": [],
+      "waves": 0
+    },
+    {
+      "name": "Processional",
+      "subtitle": "01 \u00b7 break the drowned procession",
+      "type": "combat",
+      "enemies": [
+        "husk",
+        "husk",
+        "skulk",
+        "moth"
+      ],
+      "obstacles": [
+        [
+          620,
+          340,
+          100,
+          280
+        ],
+        [
+          620,
+          1080,
+          100,
+          280
+        ],
+        [
+          1160,
+          550,
+          120,
+          180
+        ],
+        [
+          1160,
+          1000,
+          120,
+          180
+        ],
+        [
+          1720,
+          330,
+          100,
+          280
+        ],
+        [
+          1720,
+          1090,
+          100,
+          280
+        ],
+        [
+          2150,
+          620,
+          90,
+          100
+        ],
+        [
+          2150,
+          980,
+          90,
+          100
+        ]
+      ],
+      "waves": 3
+    },
+    {
+      "name": "The Unlit Archive",
+      "subtitle": "02 \u00b7 stay inside the lantern's reach",
+      "type": "dark",
+      "enemies": [
+        "skulk",
+        "skulk",
+        "moth",
+        "husk"
+      ],
+      "obstacles": [
+        [
+          620,
+          340,
+          100,
+          280
+        ],
+        [
+          620,
+          1080,
+          100,
+          280
+        ],
+        [
+          1160,
+          550,
+          120,
+          180
+        ],
+        [
+          1160,
+          1000,
+          120,
+          180
+        ],
+        [
+          1720,
+          330,
+          100,
+          280
+        ],
+        [
+          1720,
+          1090,
+          100,
+          280
+        ],
+        [
+          2150,
+          620,
+          90,
+          100
+        ],
+        [
+          2150,
+          980,
+          90,
+          100
+        ]
+      ],
+      "waves": 3
+    },
+    {
+      "name": "Court of Tithes",
+      "subtitle": "03 \u00b7 the collector does not forgive",
+      "type": "elite",
+      "enemies": [
+        "elite",
+        "moth",
+        "husk"
+      ],
+      "obstacles": [
+        [
+          620,
+          340,
+          100,
+          280
+        ],
+        [
+          620,
+          1080,
+          100,
+          280
+        ],
+        [
+          1160,
+          550,
+          120,
+          180
+        ],
+        [
+          1160,
+          1000,
+          120,
+          180
+        ],
+        [
+          1720,
+          330,
+          100,
+          280
+        ],
+        [
+          1720,
+          1090,
+          100,
+          280
+        ],
+        [
+          2150,
+          620,
+          90,
+          100
+        ],
+        [
+          2150,
+          980,
+          90,
+          100
+        ]
+      ],
+      "waves": 2
+    },
+    {
+      "name": "The Bell Beneath",
+      "subtitle": "04 \u00b7 silence the Hollow Choir",
+      "type": "boss",
+      "enemies": [
+        "boss"
+      ],
+      "obstacles": [
+        [
+          620,
+          340,
+          100,
+          280
+        ],
+        [
+          620,
+          1080,
+          100,
+          280
+        ],
+        [
+          1160,
+          550,
+          120,
+          180
+        ],
+        [
+          1160,
+          1000,
+          120,
+          180
+        ],
+        [
+          1720,
+          330,
+          100,
+          280
+        ],
+        [
+          1720,
+          1090,
+          100,
+          280
+        ],
+        [
+          2150,
+          620,
+          90,
+          100
+        ],
+        [
+          2150,
+          980,
+          90,
+          100
+        ]
+      ],
+      "waves": 1
+    }
+  ],
+  "combos": {
+    "Warrior": {
+      "costs": [
+        4,
+        6,
+        14
+      ],
+      "cooldowns": [
+        0.24,
+        0.28,
+        0.55
+      ],
+      "resource": "stamina",
+      "buffer": 0.18,
+      "names": [
+        "First Oath",
+        "Backhand",
+        "Oathbreaker"
+      ],
+      "damage": [
+        1,
+        1.15,
+        1.85
+      ],
+      "window": 0.85
+    },
+    "Mage": {
+      "costs": [
+        4,
+        7,
+        15
+      ],
+      "cooldowns": [
+        0.22,
+        0.26,
+        0.55
+      ],
+      "resource": "mana",
+      "buffer": 0.18,
+      "names": [
+        "Spark",
+        "Forked Verse",
+        "Cinder Detonation"
+      ],
+      "damage": [
+        0.8,
+        0.65,
+        1.8
+      ],
+      "window": 0.85
+    },
+    "Archer": {
+      "costs": [
+        4,
+        6,
+        14
+      ],
+      "cooldowns": [
+        0.24,
+        0.24,
+        0.5
+      ],
+      "resource": "stamina",
+      "buffer": 0.18,
+      "names": [
+        "Nock",
+        "Split Shot",
+        "Piercing Draw"
+      ],
+      "damage": [
+        0.9,
+        0.7,
+        1.7
+      ],
+      "window": 0.85
+    }
+  },
+  "combo_recipes": [
+    {
+      "pattern": "LLL",
+      "damage": 1.4,
+      "effect": "damage",
+      "job": "Warrior",
+      "cost": 6,
+      "unlock_level": 1,
+      "shape": "burst",
+      "id": "warrior_lll",
+      "name": "Oathbreaker",
+      "radius": 105,
+      "description": "damage \u00b7 burst finisher"
+    },
+    {
+      "pattern": "LLH",
+      "damage": 1.4,
+      "effect": "root",
+      "job": "Warrior",
+      "cost": 6,
+      "unlock_level": 2,
+      "shape": "burst",
+      "id": "warrior_llh",
+      "name": "Bell Ringer",
+      "radius": 105,
+      "description": "root \u00b7 burst finisher"
+    },
+    {
+      "pattern": "LHL",
+      "damage": 1.4,
+      "effect": "knockback",
+      "job": "Warrior",
+      "cost": 6,
+      "unlock_level": 3,
+      "shape": "burst",
+      "id": "warrior_lhl",
+      "name": "Crescent Reap",
+      "radius": 105,
+      "description": "knockback \u00b7 burst finisher"
+    },
+    {
+      "pattern": "HLL",
+      "damage": 1.4,
+      "effect": "dash",
+      "job": "Warrior",
+      "cost": 6,
+      "unlock_level": 4,
+      "shape": "dash",
+      "id": "warrior_hll",
+      "name": "Breaching Step",
+      "radius": 105,
+      "description": "dash \u00b7 dash finisher"
+    },
+    {
+      "pattern": "LHH",
+      "damage": 1.4,
+      "effect": "shield",
+      "job": "Warrior",
+      "cost": 6,
+      "unlock_level": 5,
+      "shape": "ward",
+      "id": "warrior_lhh",
+      "name": "Iron Reprisal",
+      "radius": 105,
+      "description": "shield \u00b7 ward finisher"
+    },
+    {
+      "pattern": "HLH",
+      "damage": 1.4,
+      "effect": "pull",
+      "job": "Warrior",
+      "cost": 6,
+      "unlock_level": 6,
+      "shape": "burst",
+      "id": "warrior_hlh",
+      "name": "Undertow",
+      "radius": 105,
+      "description": "pull \u00b7 burst finisher"
+    },
+    {
+      "pattern": "HHL",
+      "damage": 1.4,
+      "effect": "exposed",
+      "job": "Warrior",
+      "cost": 6,
+      "unlock_level": 7,
+      "shape": "burst",
+      "id": "warrior_hhl",
+      "name": "Sundering Mark",
+      "radius": 105,
+      "description": "exposed \u00b7 burst finisher"
+    },
+    {
+      "pattern": "HHH",
+      "damage": 2.3,
+      "effect": "stun",
+      "job": "Warrior",
+      "cost": 12,
+      "unlock_level": 8,
+      "shape": "burst",
+      "id": "warrior_hhh",
+      "name": "Worldsplitter",
+      "radius": 150,
+      "description": "stun \u00b7 burst finisher"
+    },
+    {
+      "pattern": "LLLL",
+      "damage": 1.8,
+      "effect": "damage",
+      "job": "Warrior",
+      "cost": 12,
+      "unlock_level": 10,
+      "shape": "burst",
+      "id": "warrior_llll",
+      "name": "Whirling Oath",
+      "radius": 150,
+      "description": "damage \u00b7 burst finisher"
+    },
+    {
+      "pattern": "LLLH",
+      "damage": 1.8,
+      "effect": "burn",
+      "job": "Warrior",
+      "cost": 12,
+      "unlock_level": 12,
+      "shape": "burst",
+      "id": "warrior_lllh",
+      "name": "Blood Script",
+      "radius": 150,
+      "description": "burn \u00b7 burst finisher"
+    },
+    {
+      "pattern": "LHLH",
+      "damage": 1.8,
+      "effect": "slow",
+      "job": "Warrior",
+      "cost": 12,
+      "unlock_level": 14,
+      "shape": "burst",
+      "id": "warrior_lhlh",
+      "name": "Choirbreaker",
+      "radius": 150,
+      "description": "slow \u00b7 burst finisher"
+    },
+    {
+      "pattern": "HLHL",
+      "damage": 1.8,
+      "effect": "heal",
+      "job": "Warrior",
+      "cost": 12,
+      "unlock_level": 16,
+      "shape": "ward",
+      "id": "warrior_hlhl",
+      "name": "Second Wind",
+      "radius": 150,
+      "description": "heal \u00b7 ward finisher"
+    },
+    {
+      "pattern": "LLL",
+      "damage": 1.4,
+      "effect": "damage",
+      "job": "Mage",
+      "cost": 6,
+      "unlock_level": 1,
+      "shape": "bolt",
+      "id": "mage_lll",
+      "name": "Cinder Detonation",
+      "radius": 105,
+      "description": "damage \u00b7 bolt finisher"
+    },
+    {
+      "pattern": "LLH",
+      "damage": 1.4,
+      "effect": "root",
+      "job": "Mage",
+      "cost": 6,
+      "unlock_level": 2,
+      "shape": "bolt",
+      "id": "mage_llh",
+      "name": "Frost Bind",
+      "radius": 105,
+      "description": "root \u00b7 bolt finisher"
+    },
+    {
+      "pattern": "LHL",
+      "damage": 1.4,
+      "effect": "knockback",
+      "job": "Mage",
+      "cost": 6,
+      "unlock_level": 3,
+      "shape": "fan",
+      "id": "mage_lhl",
+      "name": "Tempest Fan",
+      "radius": 105,
+      "description": "knockback \u00b7 fan finisher"
+    },
+    {
+      "pattern": "HLL",
+      "damage": 1.4,
+      "effect": "dash",
+      "job": "Mage",
+      "cost": 6,
+      "unlock_level": 4,
+      "shape": "dash",
+      "id": "mage_hll",
+      "name": "Rift Step",
+      "radius": 105,
+      "description": "dash \u00b7 dash finisher"
+    },
+    {
+      "pattern": "LHH",
+      "damage": 1.4,
+      "effect": "shield",
+      "job": "Mage",
+      "cost": 6,
+      "unlock_level": 5,
+      "shape": "ward",
+      "id": "mage_lhh",
+      "name": "Crystal Ward",
+      "radius": 105,
+      "description": "shield \u00b7 ward finisher"
+    },
+    {
+      "pattern": "HLH",
+      "damage": 1.4,
+      "effect": "pull",
+      "job": "Mage",
+      "cost": 6,
+      "unlock_level": 6,
+      "shape": "bolt",
+      "id": "mage_hlh",
+      "name": "Gravity Verse",
+      "radius": 105,
+      "description": "pull \u00b7 bolt finisher"
+    },
+    {
+      "pattern": "HHL",
+      "damage": 1.4,
+      "effect": "exposed",
+      "job": "Mage",
+      "cost": 6,
+      "unlock_level": 7,
+      "shape": "bolt",
+      "id": "mage_hhl",
+      "name": "Arcane Exposure",
+      "radius": 105,
+      "description": "exposed \u00b7 bolt finisher"
+    },
+    {
+      "pattern": "HHH",
+      "damage": 2.3,
+      "effect": "stun",
+      "job": "Mage",
+      "cost": 12,
+      "unlock_level": 8,
+      "shape": "bolt",
+      "id": "mage_hhh",
+      "name": "Meteor Verse",
+      "radius": 150,
+      "description": "stun \u00b7 bolt finisher"
+    },
+    {
+      "pattern": "LLLL",
+      "damage": 1.8,
+      "effect": "damage",
+      "job": "Mage",
+      "cost": 12,
+      "unlock_level": 10,
+      "shape": "burst",
+      "id": "mage_llll",
+      "name": "Starfall Halo",
+      "radius": 150,
+      "description": "damage \u00b7 burst finisher"
+    },
+    {
+      "pattern": "LLLH",
+      "damage": 1.8,
+      "effect": "burn",
+      "job": "Mage",
+      "cost": 12,
+      "unlock_level": 12,
+      "shape": "bolt",
+      "id": "mage_lllh",
+      "name": "Searing Script",
+      "radius": 150,
+      "description": "burn \u00b7 bolt finisher"
+    },
+    {
+      "pattern": "LHLH",
+      "damage": 1.8,
+      "effect": "slow",
+      "job": "Mage",
+      "cost": 12,
+      "unlock_level": 14,
+      "shape": "fan",
+      "id": "mage_lhlh",
+      "name": "Absolute Zero",
+      "radius": 150,
+      "description": "slow \u00b7 fan finisher"
+    },
+    {
+      "pattern": "HLHL",
+      "damage": 1.8,
+      "effect": "heal",
+      "job": "Mage",
+      "cost": 12,
+      "unlock_level": 16,
+      "shape": "ward",
+      "id": "mage_hlhl",
+      "name": "Soul Siphon",
+      "radius": 150,
+      "description": "heal \u00b7 ward finisher"
+    },
+    {
+      "pattern": "LLL",
+      "damage": 1.4,
+      "effect": "damage",
+      "job": "Archer",
+      "cost": 6,
+      "unlock_level": 1,
+      "shape": "bolt",
+      "id": "archer_lll",
+      "name": "Piercing Draw",
+      "radius": 105,
+      "description": "damage \u00b7 bolt finisher"
+    },
+    {
+      "pattern": "LLH",
+      "damage": 1.4,
+      "effect": "root",
+      "job": "Archer",
+      "cost": 6,
+      "unlock_level": 2,
+      "shape": "bolt",
+      "id": "archer_llh",
+      "name": "Briar Snare",
+      "radius": 105,
+      "description": "root \u00b7 bolt finisher"
+    },
+    {
+      "pattern": "LHL",
+      "damage": 1.4,
+      "effect": "knockback",
+      "job": "Archer",
+      "cost": 6,
+      "unlock_level": 3,
+      "shape": "fan",
+      "id": "archer_lhl",
+      "name": "Splinter Rain",
+      "radius": 105,
+      "description": "knockback \u00b7 fan finisher"
+    },
+    {
+      "pattern": "HLL",
+      "damage": 1.4,
+      "effect": "dash",
+      "job": "Archer",
+      "cost": 6,
+      "unlock_level": 4,
+      "shape": "dash",
+      "id": "archer_hll",
+      "name": "Wind Step",
+      "radius": 105,
+      "description": "dash \u00b7 dash finisher"
+    },
+    {
+      "pattern": "LHH",
+      "damage": 1.4,
+      "effect": "shield",
+      "job": "Archer",
+      "cost": 6,
+      "unlock_level": 5,
+      "shape": "ward",
+      "id": "archer_lhh",
+      "name": "Reedguard",
+      "radius": 105,
+      "description": "shield \u00b7 ward finisher"
+    },
+    {
+      "pattern": "HLH",
+      "damage": 1.4,
+      "effect": "pull",
+      "job": "Archer",
+      "cost": 6,
+      "unlock_level": 6,
+      "shape": "bolt",
+      "id": "archer_hlh",
+      "name": "Tether Shot",
+      "radius": 105,
+      "description": "pull \u00b7 bolt finisher"
+    },
+    {
+      "pattern": "HHL",
+      "damage": 1.4,
+      "effect": "exposed",
+      "job": "Archer",
+      "cost": 6,
+      "unlock_level": 7,
+      "shape": "bolt",
+      "id": "archer_hhl",
+      "name": "Hunter Mark",
+      "radius": 105,
+      "description": "exposed \u00b7 bolt finisher"
+    },
+    {
+      "pattern": "HHH",
+      "damage": 2.3,
+      "effect": "stun",
+      "job": "Archer",
+      "cost": 12,
+      "unlock_level": 8,
+      "shape": "bolt",
+      "id": "archer_hhh",
+      "name": "Thunderhead",
+      "radius": 150,
+      "description": "stun \u00b7 bolt finisher"
+    },
+    {
+      "pattern": "LLLL",
+      "damage": 1.8,
+      "effect": "damage",
+      "job": "Archer",
+      "cost": 12,
+      "unlock_level": 10,
+      "shape": "burst",
+      "id": "archer_llll",
+      "name": "Arrowstorm",
+      "radius": 150,
+      "description": "damage \u00b7 burst finisher"
+    },
+    {
+      "pattern": "LLLH",
+      "damage": 1.8,
+      "effect": "burn",
+      "job": "Archer",
+      "cost": 12,
+      "unlock_level": 12,
+      "shape": "bolt",
+      "id": "archer_lllh",
+      "name": "Venom Script",
+      "radius": 150,
+      "description": "burn \u00b7 bolt finisher"
+    },
+    {
+      "pattern": "LHLH",
+      "damage": 1.8,
+      "effect": "slow",
+      "job": "Archer",
+      "cost": 12,
+      "unlock_level": 14,
+      "shape": "fan",
+      "id": "archer_lhlh",
+      "name": "Winter Volley",
+      "radius": 150,
+      "description": "slow \u00b7 fan finisher"
+    },
+    {
+      "pattern": "HLHL",
+      "damage": 1.8,
+      "effect": "heal",
+      "job": "Archer",
+      "cost": 12,
+      "unlock_level": 16,
+      "shape": "ward",
+      "id": "archer_hlhl",
+      "name": "Life Thread",
+      "radius": 150,
+      "description": "heal \u00b7 ward finisher"
+    }
+  ],
+  "shop": [
+    {
+      "id": "food",
+      "name": "Travel Ration",
+      "price": 6,
+      "stock": 10,
+      "slot": "",
+      "power": 0,
+      "guard": 0,
+      "description": "Restore 35 hunger. Food supports resource recovery."
+    },
+    {
+      "id": "potion",
+      "name": "Ember Tonic",
+      "price": 10,
+      "stock": 8,
+      "slot": "",
+      "power": 0,
+      "guard": 0,
+      "description": "Restore 55 health. Use while moving with the Tonic button."
+    },
+    {
+      "id": "resurrection",
+      "name": "Soul Thread",
+      "price": 60,
+      "stock": 2,
+      "slot": "",
+      "power": 0,
+      "guard": 0,
+      "description": "Reach a fallen ally and interact. Stand still for 3 seconds."
+    },
+    {
+      "id": "edge",
+      "name": "Ember Edge",
+      "price": 45,
+      "stock": 1,
+      "slot": "weapon",
+      "power": 6,
+      "guard": 0,
+      "description": "A balanced weapon. Adds 6 attack power to your attacks and spells."
+    },
+    {
+      "id": "mantle",
+      "name": "Ashweave Mantle",
+      "price": 40,
+      "stock": 1,
+      "slot": "armor",
+      "power": 0,
+      "guard": 0.06,
+      "description": "Reduce incoming damage by 6%. Armor protection caps at 30%."
+    },
+    {
+      "id": "charm",
+      "name": "Tuning Shard",
+      "price": 35,
+      "stock": 1,
+      "slot": "charm",
+      "power": 4,
+      "guard": 0,
+      "description": "A resonant accessory. Adds 4 attack power."
+    }
+  ]
+}
