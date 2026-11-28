@@ -9,3 +9,7 @@ Package ID is `dev.chainflow.sealbound`, separate from Zodiac. ARM64, landscape,
 Optional signing secrets use exactly the same names and flow as Zodiac: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS. Existing secrets in another repository are not automatically inherited or copied. Without them the action creates a temporary debug key; uninstall an older differently signed alpha before installing. With them it also builds `sealbound-release.apk`. The action never prints private keys or passwords, and no keystore is committed. Play Store AAB export and publishing are separate future steps.
 
 In the separate Zodiac backend repository, the existing Server tests action also runs Sealbound's integration tests in a separate PostgreSQL database. Real phone touch/performance tests remain necessary even after the APK builds successfully.
+
+## Verified build
+
+The Android rules and APK jobs passed in https://github.com/lordace-coder/sealbound/actions/runs/46153862902 . Download `sealbound-android` from that run’s Artifacts section. ETC2/ASTC texture import is enabled in project settings and the Android preset. No release signing secrets were present, so this run produced the debug APK. Physical device verification remains outstanding.
