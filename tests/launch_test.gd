@@ -2,7 +2,7 @@ extends SceneTree
 func _initialize()->void:run.call_deferred()
 func run()->void:
 	var viewport:=SubViewport.new();viewport.size=Vector2i(1600,720);viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS;root.add_child(viewport)
-	var splash:=LaunchScreen.new();viewport.add_child(splash);splash.size=viewport.size;splash.start(true)
+	var splash:=LaunchScreen.new();viewport.add_child(splash);splash.start(true)
 	var done:Array=[false];splash.finished.connect(func():done[0]=true)
 	await create_timer(0.3).timeout
 	if DisplayServer.get_name()!="headless":

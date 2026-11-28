@@ -35,7 +35,7 @@ func _input(event:InputEvent)->void:
 			finger=event.index
 			press_ms=Time.get_ticks_msec()
 			max_travel=0.0
-			var inset:=Vector2.ONE*(radius+14)
+			var inset:=Vector2(radius+14,radius+22)
 			origin=point.clamp(inset,size-inset)
 			update_vector(point)
 			get_viewport().set_input_as_handled()
@@ -104,4 +104,4 @@ func _draw()->void:
 			draw_line(knob+dir*9,knob+dir*17,Color(tint,opacity),2)
 	var font:Font=ThemeDB.fallback_font
 	var line:="AIM & FIRE" if aim_stick else "MOVE"
-	draw_string(font,origin+Vector2(-32 if aim_stick else -18,radius+26),line,HORIZONTAL_ALIGNMENT_LEFT,-1,13,Color(tint,opacity))
+	draw_string(font,origin+Vector2(-32 if aim_stick else -18,radius+20),line,HORIZONTAL_ALIGNMENT_LEFT,-1,13,Color(tint,opacity))
