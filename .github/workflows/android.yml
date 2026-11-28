@@ -53,6 +53,7 @@ jobs:
           godot --headless --script tests/expansion_test.gd
           godot --headless --script tests/mobile_test.gd
           godot --headless --script tests/animation_test.gd
+          godot --headless --script tests/hero_layout_test.gd
 
   android:
     name: Android APK

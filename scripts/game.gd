@@ -63,11 +63,18 @@ var rebinding := ""
 var audio: AudioStreamPlayer
 var sounds: Dictionary = {}
 var audio_volume := 0.35
-var form_url: LineEdit
-var form_email: LineEdit
-var form_password: LineEdit
-var form_adventure: LineEdit
 var network_status: Label
+var hero_view:HeroSelect
+var signin_view:SigninScreen
+var lobby_view:PartyLobby
+var auth_busy:=false
+var lobby_generation:=0
+var search_generation:=0
+var lobby_refresh_clock:=0.0
+var lobby_refresh_busy:=false
+var lobby_model:Dictionary={"friends":[],"invites":[],"adventures":[]}
+var pending_friend_invite:=""
+var pending_join_invite:Dictionary={}
 var waiting_for_state := false
 var inventory_feedback:=""
 var last_hud_room:=-1
@@ -123,6 +130,7 @@ func receive_state(s: Dictionary) -> void:
 		seq = int(p.seq) + 1
 		visual_positions.clear()
 		build_hud()
+		finish_party_arrival()
 
 func visual_pos(id: String, fallback: Vector2) -> Vector2:
 	return visual_positions.get(id,fallback)
@@ -133,11 +141,16 @@ func enemy_visual(id: int, fallback: Vector2) -> Vector2:
 func show_notice(line: String) -> void:
 	notice = line
 	notice_time = 7
+	if is_instance_valid(signin_view):signin_view.set_status(line,auth_busy)
+	if is_instance_valid(lobby_view):lobby_view.set_status(line,false)
 	if is_instance_valid(network_status):
 		network_status.text = line
 
 func _process(dt: float) -> void:
 	clock += dt
+	if modal=="party_lobby" and net.is_signed_in():
+		lobby_refresh_clock+=dt
+		if lobby_refresh_clock>=5.0:lobby_refresh_clock=0.0;refresh_party_lobby()
 	if is_instance_valid(screen) and layout_metrics().safe!=applied_safe:viewport_changed()
 	notice_time = maxf(0,notice_time-dt)
 	if mode == "play":
@@ -226,6 +239,10 @@ func _unhandled_input(event: InputEvent) -> void:
 							if modal == "" and not action in ["up","down","left","right"]:
 								action_queue.append(action)
 func clear_ui() -> void:
+	lobby_generation+=1;lobby_refresh_busy=false
+	if is_instance_valid(lobby_view):lobby_view.queue_free()
+	if is_instance_valid(hero_view):hero_view.queue_free()
+	hero_view=null;lobby_view=null;signin_view=null
 	move_analog=Vector2.ZERO
 	aim_engaged=false
 	skill_buttons.clear()
@@ -310,7 +327,7 @@ func show_hub() -> void:
 	label("T H E   H O L L O W   C H O I R",Vector2(89,244),16,TEAL)
 	label("Four voices. Three seals. One way out.",Vector2(88,305),19)
 	label("Left thumb to move. Right thumb to fight.\nA top-down action RPG built for your phone.\nBuild your own Way.",Vector2(88,350),16,MUTED)
-	button("PLAY ONLINE   →",Rect2(88,455,330,56),show_online,true)
+	button("PLAY WITH FRIENDS   →" if net.is_signed_in() else "SIGN IN & PLAY   →",Rect2(88,455,330,56),show_online,true)
 	button("SOLO PRACTICE",Rect2(88,527,158,46),show_jobs)
 	button("SAVED RUNS",Rect2(260,527,158,46),show_saves)
 	button("SETTINGS",Rect2(88,589,158,44),show_settings)
@@ -319,25 +336,11 @@ func show_hub() -> void:
 	label("PRIVATE ONLINE EXPEDITIONS · 1–4 PLAYERS",Vector2(790,730),12,TEAL)
 
 func show_jobs() -> void:
-	modal="jobs"
-	modal_base("CHOOSE YOUR FIRST WAY","Your starting job shapes your first steps. Every Way remains open.")
-	var i:=0
-	for job in ["Warrior","Archer","Mage"]:
-		var j:Dictionary=sim.data.jobs[job]
-		var x:=130+i*350
-		label(job.to_upper(),Vector2(x,235),25,Color(j.color))
-		var portrait:=TextureRect.new()
-		portrait.texture=load("res://assets/portrait-"+job.to_lower()+".png")
-		portrait.position=Vector2(x+32,278)
-		portrait.size=Vector2(236,236)
-		portrait.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-		portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		portrait.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		screen.add_child(portrait)
-		label("HP %d  /  MP %d  /  STA %d\n%s" % [j.hp,j.mana,j.stamina,sim.data.skills[j.ability].name],Vector2(x,520),16,MUTED)
-		button("BEGIN AS "+job.to_upper(),Rect2(x,590,300,52),start_as.bind(job),true)
-		i+=1
-	label("Your job is a beginning. Learn abilities from every Way as you grow.",Vector2(130,675),14,MUTED)
+	modal="jobs";clear_ui()
+	hero_view=HeroSelect.new();hero_view.safe_area_override=safe_area_override;gui.add_child(hero_view)
+	hero_view.set_data(sim.data.jobs)
+	hero_view.selected.connect(start_as)
+	hero_view.back_requested.connect(close_modal)
 
 func start_as(job:String)->void:
 	selected_job=job
@@ -359,66 +362,6 @@ func start_practice() -> void:
 	save_practice()
 	build_hud()
 	show_notice("Training wallet: 200 gold. Tap TRAIN to fight or MERCHANT to buy supplies.")
-
-func show_online() -> void:
-	modal="online"
-	modal_base("ONLINE EXPEDITION","Use your existing Zodiac account. Leave email blank to sign in as a guest.")
-	form_url=field("Backend URL",Vector2(130,235),480)
-	form_url.text=net.base_url
-	form_email=field("Zodiac email (blank for guest)",Vector2(130,292),480)
-	form_password=field("Password",Vector2(130,349),480,true)
-	form_adventure=field("Adventure code · blank creates a new private run",Vector2(130,406),480)
-	var option:=OptionButton.new()
-	option.position=Vector2(130,465)
-	option.size=Vector2(240,44)
-	for job in ["Warrior","Archer","Mage"]:
-		option.add_item(job)
-	option.item_selected.connect(func(index:int):selected_job=["Warrior","Archer","Mage"][index])
-	screen.add_child(option)
-	button("SIGN IN & ENTER",Rect2(130,532,235,50),join_online,true)
-	button("MY ONLINE RUNS",Rect2(380,532,230,50),list_online)
-	button("FRIENDS",Rect2(710,532,200,50),sign_in_friends)
-	network_status=label(notice,Vector2(130,606),15,TEAL)
-	network_status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	network_status.size=Vector2(960,75)
-	label("ORIGINAL MEMBERS ONLY\n\nShare the adventure code with your party\nwhile everyone is still at the sanctuary.\n\nProgress belongs to this adventure.\nAbsent members earn no rewards.\n\nTLS protects the online connection.",Vector2(710,250),18,MUTED)
-
-func join_online()->void:
-	var code:=form_adventure.text
-	var url:=form_url.text
-	var email:=form_email.text
-	var password:=form_password.text
-	form_password.text=""
-	if not await net.authenticate(url,email,password):
-		return
-	online=true
-	snapshot.clear()
-	history.clear()
-	var error:=net.connect_online(selected_job,code)
-	show_notice("Opening expedition…" if error==OK else error_string(error))
-
-func list_online()->void:
-	var url:=form_url.text
-	var email:=form_email.text
-	var password:=form_password.text
-	form_password.text=""
-	if not await net.authenticate(url,email,password):
-		return
-	var adventures:=await net.fetch_adventures()
-	modal_base("YOUR ONLINE EXPEDITIONS","These adventures belong to your Zodiac account. Archived runs cannot resume.")
-	var y:=245
-	for a in adventures.slice(0,6):
-		label("%s · FLOOR %d · %d SEALS%s" % [a.id,a.floor,a.seals," · ARCHIVED" if a.ended else ""],Vector2(130,y),14,MUTED)
-		if not a.ended:
-			button("RESUME",Rect2(980,y-5,160,37),resume_online.bind(a.id))
-		y+=65
-	if adventures.is_empty():
-		label("No adventures found, or the module is not deployed yet.",Vector2(130,250),18,MUTED)
-
-func resume_online(id:String)->void:
-	online=true
-	history.clear()
-	net.connect_online(selected_job,id)
 
 func save_practice()->void:
 	if not online and adventure_id!="":
@@ -514,7 +457,7 @@ func show_pause()->void:
 	button("SUSPEND & RETURN TO HUB",Rect2(140,415,360,50),leave_game)
 	label("LEFT STICK · Move\nRIGHT STICK · Aim & fire\nSTRIKE + BURST · Build attack chains\nDODGE · Evade an attack\nSKILL BELT · Four equipped abilities\nREST · Recover behind cover\nINTERACT · Loot, gate or revive\nTONIC · Restore health",Vector2(640,260),18,MUTED)
 	if online:
-		label("Adventure code (share with your party):\n"+net.adventure,Vector2(140,540),16,TEAL)
+		button("INVITE FRIENDS",Rect2(140,540,300,48),show_friends,true)
 
 func leave_game()->void:
 	if not online:
@@ -656,63 +599,6 @@ func _notification(what:int)->void:
 		if net!=null:
 			net.close()
 		get_tree().quit()
-
-func sign_in_friends()->void:
-	var url:=form_url.text
-	var email:=form_email.text
-	var password:=form_password.text
-	form_password.text=""
-	if await net.authenticate(url,email,password):
-		show_friends()
-
-func social_action(action:String,id:String,run:String="")->void:
-	await net.social(action,id,run)
-	show_friends()
-
-func show_friends()->void:
-	modal="friends"
-	modal_base("FRIENDS","Use your shared Zodiac identity. Invitations expire after 15 minutes; join at the sanctuary.")
-	label("MY FRIEND CODE  ·  "+net.friend_code,Vector2(130,225),16,TEAL)
-	button("COPY",Rect2(920,212,110,35),func():DisplayServer.clipboard_set(net.friend_code))
-	var code:=field("Friend's Zodiac code (ZD-XXXXXX)",Vector2(130,267),640)
-	button("SEND REQUEST",Rect2(800,267,230,40),func():social_action("request",code.text.strip_edges().to_lower()))
-	var data:Dictionary=await net.social()
-	if modal!="friends":
-		return
-	var scroll:=ScrollContainer.new()
-	scroll.position=Vector2(130,333)
-	scroll.size=Vector2(1020,320)
-	screen.add_child(scroll)
-	var rows:=VBoxContainer.new()
-	rows.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	rows.add_theme_constant_override("separation",12)
-	scroll.add_child(rows)
-	for f in data.get("friends",[]):
-		var row:=HBoxContainer.new()
-		rows.add_child(row)
-		var title:=Label.new()
-		title.text=f.name+" · "+f.status
-		title.custom_minimum_size=Vector2(430,42)
-		row.add_child(title)
-		var actions:Array=["accept","decline"] if f.status=="incoming" else (["invite","remove"] if f.status=="friend" and online else ["remove"])
-		for action in actions:
-			var b:=Button.new()
-			b.text=action.to_upper()
-			b.custom_minimum_size=Vector2(150,42)
-			b.pressed.connect(social_action.bind(action,f.id,net.adventure))
-			row.add_child(b)
-	for invite in data.get("invites",[]):
-		var b:=Button.new()
-		b.text="JOIN "+invite.name+"'S EXPEDITION"
-		b.custom_minimum_size=Vector2(700,45)
-		b.pressed.connect(func():
-			net.close()
-			resume_online(invite.adventure))
-		rows.add_child(b)
-	if rows.get_child_count()==0:
-		var empty:=Label.new()
-		empty.text="No friends or invites yet. Exchange friend codes to get started."
-		rows.add_child(empty)
 
 func panel_at(rect:Rect2)->Panel:
 	var panel:=Panel.new()
@@ -1049,3 +935,150 @@ func _draw()->void:
 		var at:Vector2=visual_pos(player_id,p.pos)+world.position
 		draw_line(at+aim_analog*45,at+aim_analog*145,Color(GOLD,0.5),2,true)
 		draw_arc(at+aim_analog*145,10,0,TAU,48,GOLD,1.5,true)
+
+func show_online()->void:
+	if net.is_signed_in():show_party_lobby()
+	else:show_signin()
+
+func show_signin()->void:
+	modal="signin";clear_ui()
+	signin_view=SigninScreen.new();screen.add_child(signin_view)
+	signin_view.login_requested.connect(account_login)
+	signin_view.guest_requested.connect(account_guest)
+	signin_view.register_requested.connect(account_register)
+	signin_view.back_requested.connect(close_modal)
+
+func account_login(email:String,password:String)->void:
+	if auth_busy:return
+	auth_busy=true;signin_view.set_status("Signing in…",true)
+	var ok:bool=await net.sign_in(email,password)
+	auth_busy=false
+	if ok and modal=="signin":show_party_lobby()
+	elif is_instance_valid(signin_view):signin_view.set_status(notice,false)
+
+func account_guest()->void:
+	if auth_busy:return
+	auth_busy=true;signin_view.set_status("Preparing your guest account…",true)
+	var ok:bool=await net.play_guest()
+	auth_busy=false
+	if ok and modal=="signin":show_party_lobby()
+	elif is_instance_valid(signin_view):signin_view.set_status(notice,false)
+
+func account_register(name:String,email:String,password:String)->void:
+	if auth_busy:return
+	auth_busy=true;signin_view.set_status("Creating your account…",true)
+	var ok:bool=await net.register_account(name,email,password)
+	auth_busy=false
+	if ok and modal=="signin":show_party_lobby()
+	elif is_instance_valid(signin_view):signin_view.set_status(notice,false)
+
+func show_party_lobby()->void:
+	if not net.is_signed_in():show_signin();return
+	modal="party_lobby";clear_ui()
+	lobby_view=PartyLobby.new();lobby_view.selected_job=selected_job;lobby_view.safe_area_override=safe_area_override;gui.add_child(lobby_view)
+	lobby_view.new_expedition.connect(func(job:String):begin_expedition(job,""))
+	lobby_view.resume_expedition.connect(resume_online)
+	lobby_view.invite_friend.connect(invite_friend)
+	lobby_view.join_invite.connect(join_friend_invite)
+	lobby_view.decline_invite.connect(dismiss_friend_invite)
+	lobby_view.friend_action.connect(party_friend_action)
+	lobby_view.search_requested.connect(party_search)
+	lobby_view.refresh_requested.connect(refresh_party_lobby)
+	lobby_view.sign_out_requested.connect(account_sign_out)
+	lobby_view.close_requested.connect(close_modal)
+	lobby_refresh_clock=0.0
+	update_party_model()
+	refresh_party_lobby()
+
+func update_party_model()->void:
+	if not is_instance_valid(lobby_view):return
+	var active:bool=online and net.welcomed and not snapshot.is_empty()
+	lobby_model.display_name=net.display_name;lobby_model.friend_code=net.friend_code
+	lobby_model.active_adventure=net.adventure if active else ""
+	lobby_model.in_sanctuary=not active or int(snapshot.get("room",0))==0
+	lobby_model.selected_job=lobby_view.selected_job
+	lobby_view.set_data(lobby_model)
+
+func refresh_party_lobby()->void:
+	if lobby_refresh_busy or modal!="party_lobby" or not is_instance_valid(lobby_view):return
+	lobby_refresh_busy=true
+	var generation:int=lobby_generation
+	var owner:String=net.token
+	var social:Dictionary=await net.social()
+	var adventures:Array=await net.fetch_adventures()
+	if generation!=lobby_generation or owner!=net.token:return
+	lobby_refresh_busy=false
+	if modal!="party_lobby" or not is_instance_valid(lobby_view):return
+	if not social.is_empty():lobby_model.friends=social.get("friends",[]);lobby_model.invites=social.get("invites",[])
+	lobby_model.adventures=adventures
+	update_party_model()
+
+func party_search(query:String)->void:
+	var generation:int=lobby_generation
+	search_generation+=1;var search:int=search_generation
+	lobby_view.set_status("Finding friends…",true)
+	var results:Array=await net.search_players(query)
+	if generation!=lobby_generation or search!=search_generation or not is_instance_valid(lobby_view):return
+	lobby_model.search_results=results;update_party_model();lobby_view.set_status("Tap Add friend to send a request.",false)
+
+func party_friend_action(action:String,id:String)->void:
+	if not is_instance_valid(lobby_view):return
+	var generation:int=lobby_generation
+	lobby_view.set_status("Updating your friends…",true)
+	var response:Dictionary=await net.social(action,id)
+	if generation!=lobby_generation or not is_instance_valid(lobby_view):return
+	lobby_view.set_status("Friend request sent." if action=="request" and response.get("ok",false) else ("Friends updated." if response.get("ok",false) else notice),false)
+	lobby_model.erase("search_results");refresh_party_lobby()
+
+func invite_friend(id:String)->void:
+	if not net.is_signed_in():show_signin();return
+	if online and net.welcomed and not snapshot.is_empty():
+		if int(snapshot.room)!=0:lobby_view.set_status("Return to the sanctuary to invite friends.");return
+		lobby_view.set_status("Sending invitation…",true)
+		var response:Dictionary=await net.social("invite",id,net.adventure)
+		if is_instance_valid(lobby_view):lobby_view.set_status("Invitation sent. Your friend can tap Join in their Invites tab." if response.get("ok",false) else notice,false)
+		return
+	pending_friend_invite=id
+	var job:String=lobby_view.selected_job if is_instance_valid(lobby_view) else selected_job
+	begin_expedition(job,"")
+
+func begin_expedition(job:String,id:String)->void:
+	selected_job=job;net.close();online=true;mode="hub";snapshot.clear();history.clear();waiting_for_state=false
+	if is_instance_valid(lobby_view):lobby_view.set_status("Preparing your party…",true)
+	var error:Error=net.connect_online(job,id)
+	if error!=OK:pending_friend_invite="";show_notice("Could not join the party. Please try again.")
+
+func resume_online(id:String)->void:
+	begin_expedition(lobby_view.selected_job if is_instance_valid(lobby_view) else selected_job,id)
+
+func join_friend_invite(id:String)->void:
+	for invitation in lobby_model.get("invites",[]):
+		if str(invitation.adventure)==id:pending_join_invite={"sender":str(invitation.sender),"adventure":id};break
+	begin_expedition(lobby_view.selected_job if is_instance_valid(lobby_view) else selected_job,id)
+
+func dismiss_friend_invite(sender:String,id:String)->void:
+	await net.social("dismiss",sender,id)
+	refresh_party_lobby()
+
+func finish_party_arrival()->void:
+	if not pending_join_invite.is_empty():
+		var invitation:Dictionary=pending_join_invite.duplicate();pending_join_invite.clear()
+		await net.social("dismiss",invitation.sender,invitation.adventure)
+	if pending_friend_invite=="":return
+	var friend:String=pending_friend_invite;pending_friend_invite=""
+	var owner:String=net.token
+	var generation:int=lobby_generation
+	var response:Dictionary=await net.social("invite",friend,net.adventure)
+	if owner!=net.token or generation!=lobby_generation:return
+	show_party_lobby()
+	if is_instance_valid(lobby_view):lobby_view.set_status("Invitation sent. Your friend can tap Join in their Invites tab." if response.get("ok",false) else notice,false)
+
+func account_sign_out()->void:
+	if is_instance_valid(lobby_view):lobby_view.set_status("Signing out…",true)
+	online=false;mode="hub";snapshot.clear();history.clear();pending_friend_invite="";pending_join_invite.clear()
+	await net.sign_out()
+	lobby_model={"friends":[],"invites":[],"adventures":[]}
+	show_signin()
+
+func show_friends()->void:
+	show_online()

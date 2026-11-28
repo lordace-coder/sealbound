@@ -21,3 +21,9 @@ Protocol 2 requires the updated client because obstacle geometry and resource ru
 Mobile refresh release: client d17c5a4 pushed. Rules tests and Android APK job passed in https://github.com/lordace-coder/sealbound/actions/runs/46158720164 . Backend 092c8515 passed CI and was pushed after explicit PR #2 approval; live rollout was verified with protocol 2 and two actual Godot clients. Mobile layout29 + animation11 + touch6 regression checks passed locally, plus two-client online checks.
 
 Final mobile build 4570446 passed both Rules tests and Android APK jobs: https://github.com/lordace-coder/sealbound/actions/runs/46158966635 . Backend 092c8515 is live; shared movement, vault, friends and invites passed again over HTTPS/WSS. No artifact download was performed. Physical Android/iOS device testing remains outstanding.
+
+## Account and party entry refresh · 2026-11-28
+
+Current client work replaces the exposed domain/adventure-code form with normal sign-in, account creation and guest play. Signed-in identity is reused in memory; friends, requests, direct invites and resumable expeditions appear in the party lobby. HeroSelect lists nine jobs with only the implemented three enabled. Distinct VFX are presentation-only. Integration validation and build/deployment results must be recorded by the parent task after its checks; this note does not claim a new hosted deployment, physical-device certification or voice chat.
+
+Local validation: hero layout15, mobile29, simulation22, touch6, expansion16, animation11 checks passed headlessly. Hero cards fit phone, notched wide-phone and tablet safe areas; scrolling reaches the final roster card. Sign-in component and lobby layout checks passed. No visible game window was opened or closed for this validation. Android export version is now0.3.1-mobile-alpha (code2).

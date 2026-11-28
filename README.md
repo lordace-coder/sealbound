@@ -4,7 +4,7 @@ Playable alpha of an original top-down cooperative dungeon RPG. Godot 4 client; 
 
 Open `project.godot` with Godot 4.7.2, or run `Launch.ps1`. A Windows executable is in the adjacent Build folder when exported. Choose Practice for a local test, or Play Online for shared Zodiac sign-in. Online requires the Sealbound server module to be deployed; a healthy Zodiac `/healthz` alone does not confirm that deployment.
 
-Two players are supported; parties can contain one to four. Leave the adventure code blank to create a private run. Share the code or invite an accepted Zodiac friend while at the sanctuary. Choose your job before joining. Returning members keep their original build.
+Two players are supported; parties can contain one to four. Use Sign in, Create account or Play as guest, then open the party lobby. Create a new expedition, resume an existing one, or invite a friend directly while at the sanctuary. Received invites have Join/Decline actions. Returning members keep their original build. Sign-in has no server-domain or adventure-code fields.
 
 Left analog moves. Drag right analog to aim and attack; release to stop. Tap Strike and Burst to compose unlocked touch combos, or tap the right analog for Strike. Dodge and the four equipped abilities have separate buttons. Open Combos for recipes. Desktop: WASD, mouse aim, LMB attack, Space dodge, E interact, 1–4 skills, Q tonic, F ration, R rest, Tab Ways, I bag. Menus do not pause an online world.
 
@@ -20,3 +20,5 @@ Android: use the hosted **Sealbound Android build** action in the Sealbound repo
 Tests: `godot --headless --path . --script tests/simulation_test.gd`, then `tests/touch_test.gd` and `tests/expansion_test.gd`. Rendering tests `tests/visual_test.gd` and `tests/menu_test.gd` require a graphics display. Backend tests are documented in MULTIPLAYER.md.
 
 Mobile update 0.3 adds painted cached tiles, animated actor sheets, safe-area layout, faster enemy chains, visible attack resource costs and a working training wallet. Open Train to fight or Merchant to buy supplies. The new Android build is available through the repository Actions tab after CI completes.
+
+The account/party refresh reuses your signed-in identity in memory, adds direct friends search and invitations, and shows all nine jobs in a clipped responsive roster. Three starting jobs are playable; six say Coming soon. Combat VFX changes are visual only. Physical-device testing and voice chat remain outstanding.

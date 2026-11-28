@@ -35,6 +35,7 @@ func _ready() -> void:
 		var path:String="res://assets/"+job.to_lower()+"-frames.png"
 		if ResourceLoader.exists(path):animation_textures[job]=load(path)
 	if ResourceLoader.exists("res://assets/enemy-frames.png"):enemy_animation_texture=load("res://assets/enemy-frames.png")
+	var effects:=CombatVFX.new();effects.game=game;effects.z_index=3;add_child(effects)
 	shade = CanvasModulate.new()
 	add_child(shade)
 	var gradient := Gradient.new()
@@ -146,40 +147,11 @@ func _draw() -> void:
 			draw_line(at-Vector2(0,12),at+Vector2(0,12),GOLD,3)
 		else:
 			draw_colored_polygon(PackedVector2Array([at+Vector2(0,-7),at+Vector2(6,0),at+Vector2(0,7),at+Vector2(-6,0)]),color)
-	for z in s.zones:
-		var color := RED if z.owner == "enemy" else TEAL
-		var progress: float = 1 - z.delay / maxf(0.01,z.total)
-		if z.inner > 0:
-			draw_arc(z.pos,(z.radius+z.inner)*0.5,0,TAU,80,Color(color,0.12 + progress*0.12),z.radius-z.inner)
-			draw_arc(z.pos,z.inner,0,TAU,64,color,2)
-		else:
-			draw_circle(z.pos,z.radius,Color(color,0.09 + progress*0.14))
-		draw_arc(z.pos,z.radius,0,TAU,64,color,2)
-		draw_arc(z.pos,z.radius*0.96,-PI/2,-PI/2 + TAU*progress,64,color,4)
 	for enemy in s.enemies:
 		draw_enemy(enemy)
 	for p in s.players.values():
 		if p.online:
 			draw_player(p)
-	for summon in s.summons:
-		draw_circle(summon.pos,13,Color(TEAL,0.15))
-		draw_circle(summon.pos,6,TEAL)
-		draw_arc(summon.pos,18,0,TAU,20,GOLD,1)
-	for projectile in s.shots:
-		var color := RED if projectile.owner == "enemy" else (GOLD if projectile.blast > 0 else TEAL)
-		draw_line(projectile.pos-projectile.velocity.normalized()*17,projectile.pos,color,3)
-		draw_circle(projectile.pos,7 if projectile.blast > 0 else 4,color)
-	var count := 0
-	for effect in s.effects:
-		count += 1
-		if count > game.effect_limit:
-			break
-		var ratio: float = effect.life / effect.total
-		var color := RED if effect.kind in ["danger","hit"] else (GOLD if effect.kind == "damage" else TEAL)
-		if effect.label != "":
-			text(effect.pos + Vector2(-10,-25-(1-ratio)*25),effect.label,17,Color(color,ratio))
-		else:
-			draw_arc(effect.pos,effect.radius*(1-ratio*0.6),0,TAU,36,Color(color,ratio*0.7),2)
 
 func draw_player(p: Dictionary) -> void:
 	var at: Vector2 = game.visual_pos(p.id,p.pos)

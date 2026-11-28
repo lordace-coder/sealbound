@@ -11,6 +11,9 @@ var base_url := "https://game.chainflow.dev"
 var token := ""
 var my_id := ""
 var friend_code:=""
+var player:Dictionary={}
+var display_name:="Adventurer"
+var auth_generation:=0
 var adventure := ""
 var pending: Dictionary = {}
 var welcomed := false
@@ -21,70 +24,92 @@ func _ready() -> void:
 	http.timeout = 12
 	add_child(http)
 
-func authenticate(url: String, email: String, password: String) -> bool:
-	base_url = url.trim_suffix("/")
-	if not base_url.begins_with("https://") and not base_url.begins_with("http://127.0.0.1:"):
-		notice.emit("Use HTTPS for the hosted backend.")
-		return false
-	var config := ConfigFile.new()
-	config.load("user://identity.cfg")
-	var path := "/v1/auth/login"
-	var body := {"email":email,"password":password}
-	if email.strip_edges() == "":
-		path = "/v1/auth/guest"
-		var secret: String = config.get_value("identity","device_secret","")
-		if secret == "":
-			secret = Crypto.new().generate_random_bytes(32).hex_encode()
-			config.set_value("identity","device_secret",secret)
-			config.save("user://identity.cfg")
-		body = {"device_secret":secret}
-	notice.emit("Signing in with Zodiac authentication…")
-	var error := http.request(base_url + path,["Content-Type: application/json"],HTTPClient.METHOD_POST,JSON.stringify(body))
-	if error != OK:
-		notice.emit("Could not start sign-in request: " + error_string(error))
-		return false
-	var response: Array = await http.request_completed
-	var decoded = JSON.parse_string(response[3].get_string_from_utf8())
-	if response[1] != 200 or typeof(decoded) != TYPE_DICTIONARY or not decoded.has("token"):
-		notice.emit(decoded.get("error","Backend unreachable.") if typeof(decoded) == TYPE_DICTIONARY else "Backend unreachable. Check URL and connection.")
-		return false
-	token = decoded.token
-	my_id = decoded.player.id
-	friend_code=decoded.player.get("friend_code",my_id)
-	notice.emit("Signed in · " + decoded.player.display_name)
-	return true
+func is_signed_in()->bool:
+	return token!=""
 
-func fetch_adventures() -> Array:
-	if token == "" or http.request(base_url + "/v1/sealbound/adventures",["Authorization: Bearer " + token]) != OK:
-		return []
-	var response: Array = await http.request_completed
-	var body = JSON.parse_string(response[3].get_string_from_utf8())
-	if response[1] != 200 or typeof(body) != TYPE_DICTIONARY:
-		notice.emit("Sealbound module unavailable on this deployment.")
-		return []
-	return body.get("adventures",[])
+func request_api(path:String,method:int=HTTPClient.METHOD_GET,body:Dictionary={},authorized:bool=true)->Dictionary:
+	if authorized and token=="":return {"_ok":false,"_status":401,"error":"Sign in to continue."}
+	var generation:int=auth_generation
+	var request_token:String=token
+	var request_base:String=base_url
+	var request:=HTTPRequest.new();request.timeout=12;add_child(request)
+	var headers:PackedStringArray=["Content-Type: application/json"]
+	if authorized:headers.append("Authorization: Bearer "+token)
+	var error:=request.request(base_url+path,headers,method,"" if method==HTTPClient.METHOD_GET else JSON.stringify(body))
+	if error!=OK:request.queue_free();return {"_ok":false,"_status":0,"error":"Could not connect. Please try again."}
+	var response:Array=await request.request_completed;request.queue_free()
+	if authorized and (generation!=auth_generation or request_token!=token or request_base!=base_url):
+		return {"_ok":false,"_status":0,"error":"Your account changed. Refresh and try again."}
+	var parsed:Variant=null
+	var payload:String=response[3].get_string_from_utf8()
+	if payload!="":
+		var decoder:=JSON.new()
+		if decoder.parse(payload)==OK:parsed=decoder.data
+	var result:Dictionary=parsed if typeof(parsed)==TYPE_DICTIONARY else {}
+	result._status=int(response[1]);result._ok=response[0]==HTTPRequest.RESULT_SUCCESS and response[1]>=200 and response[1]<300 and (typeof(parsed)==TYPE_DICTIONARY or response[1]==204)
+	if not result._ok and not result.has("error"):result.error="Can't connect right now. Check your connection and try again."
+	return result
 
-func social(action: String = "", player: String = "", run: String = "") -> Dictionary:
-	if token=="":
-		notice.emit("Sign in to use friends.")
-		return {}
-	var request:=HTTPRequest.new()
-	request.timeout=10
-	add_child(request)
-	var headers:PackedStringArray=["Authorization: Bearer "+token,"Content-Type: application/json"]
-	var error:=request.request(base_url+"/v1/sealbound/friends",headers,HTTPClient.METHOD_GET if action=="" else HTTPClient.METHOD_POST,"" if action=="" else JSON.stringify({"action":action,"player":player,"adventure":run}))
-	if error!=OK:
-		request.queue_free()
-		return {}
-	var response:Array=await request.request_completed
-	request.queue_free()
-	var body=JSON.parse_string(response[3].get_string_from_utf8())
-	if typeof(body)!=TYPE_DICTIONARY:
-		return {}
-	if response[1]!=200:
-		notice.emit(body.get("error","Friends unavailable."))
-		return {}
-	return body
+func _accept_identity(reply:Dictionary)->void:
+	if reply.has("token"):token=str(reply.token)
+	player=reply.get("player",{}).duplicate(true)
+	my_id=str(player.get("id",""));friend_code=str(player.get("friend_code",""));display_name=str(player.get("display_name","Adventurer"))
+
+func authenticate(url:String,email:String,password:String)->bool:
+	# The address is configuration, never a player-facing sign-in field.
+	var configured:String=url.trim_suffix("/")
+	if not configured.begins_with("https://") and not configured.begins_with("http://127.0.0.1:"):return false
+	base_url=configured
+	auth_generation+=1;var generation:int=auth_generation
+	var path:String="/v1/auth/login"
+	var body:Dictionary={"email":email.strip_edges(),"password":password}
+	if email.strip_edges()=="":
+		path="/v1/auth/guest"
+		var config:=ConfigFile.new();config.load("user://identity.cfg")
+		var secret:String=config.get_value("identity","device_secret","")
+		if secret=="":secret=Crypto.new().generate_random_bytes(32).hex_encode();config.set_value("identity","device_secret",secret);config.save("user://identity.cfg")
+		body={"device_secret":secret}
+	var result:Dictionary=await request_api(path,HTTPClient.METHOD_POST,body,false)
+	if generation!=auth_generation:return false
+	if not result._ok or not result.has("token"):notice.emit(str(result.get("error","Could not sign in.")));return false
+	close();_accept_identity(result);notice.emit("Welcome, "+display_name+".");return true
+
+func sign_in(email:String,password:String)->bool:
+	return await authenticate(base_url,email,password)
+
+func play_guest()->bool:
+	return await authenticate(base_url,"","")
+
+func register_account(name:String,email:String,password:String)->bool:
+	auth_generation+=1;var generation:int=auth_generation
+	var upgrading:bool=is_signed_in() and player.get("is_guest",false)
+	var reply:Dictionary=await request_api("/v1/auth/upgrade" if upgrading else "/v1/auth/register",HTTPClient.METHOD_POST,{"display_name":name.strip_edges(),"email":email.strip_edges(),"password":password},upgrading)
+	if generation!=auth_generation:return false
+	if not reply._ok:notice.emit(str(reply.get("error","Could not create your account.")));return false
+	if not upgrading:close()
+	_accept_identity(reply);notice.emit("Account ready. Welcome, "+display_name+".");return true
+
+func sign_out()->void:
+	auth_generation+=1
+	close()
+	var old_token:String=token
+	if old_token!="":await request_api("/v1/auth/logout",HTTPClient.METHOD_POST,{},true)
+	if token==old_token:token="";my_id="";friend_code="";display_name="Adventurer";player.clear();adventure="";pending.clear()
+
+func fetch_adventures()->Array:
+	var response:Dictionary=await request_api("/v1/sealbound/adventures")
+	if not response._ok:notice.emit(str(response.get("error","Could not load your expeditions.")));return []
+	return response.get("adventures",[])
+
+func social(action:String="",friend:String="",run:String="")->Dictionary:
+	var response:Dictionary=await request_api("/v1/sealbound/friends",HTTPClient.METHOD_GET if action=="" else HTTPClient.METHOD_POST,{} if action=="" else {"action":action,"player":friend,"adventure":run})
+	if not response._ok:notice.emit(str(response.get("error","Could not update friends.")));return {}
+	return response
+
+func search_players(query:String)->Array:
+	var response:Dictionary=await request_api("/v1/players/search?q="+query.strip_edges().uri_encode())
+	if not response._ok:notice.emit(str(response.get("error","Could not find players.")));return []
+	return response.get("players",[])
 
 func connect_online(job: String, adventure_id: String) -> Error:
 	if token == "":
@@ -129,7 +154,7 @@ func _process(_dt: float) -> void:
 					adventure = decoded.adventure
 					welcomed = true
 					admitted.emit(my_id)
-					notice.emit("Connected · adventure " + adventure)
+					notice.emit("Party ready. Invite a friend at the sanctuary.")
 				"state": received.emit(decode_vectors(decoded.state))
 				"inventory_result":
 					if decoded.get("ok",false):received.emit(decode_vectors(decoded.state))
@@ -138,7 +163,7 @@ func _process(_dt: float) -> void:
 				"error": notice.emit(decoded.get("message","Request rejected."))
 				"chat": chat_line.emit(decoded.text)
 	elif status == WebSocketPeer.STATE_CLOSED and last_status != status:
-		notice.emit("Disconnected. Sign in again to resume. " + socket.get_close_reason())
+		notice.emit("Connection lost. Open your party to reconnect. " + socket.get_close_reason())
 	last_status = status
 
 func decode_vectors(value: Variant) -> Variant:

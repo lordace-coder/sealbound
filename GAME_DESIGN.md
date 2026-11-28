@@ -8,7 +8,7 @@ Each court spans 2400×1470 units. A following camera preserves character scale,
 
 Three Seals permit three recoveries. The fourth wipe archives the adventure. Recovery preserves level and learned skills, restores 65% health, adds fatigue and loses 25% carried gold. There is no reload-to-reverse-death online. Absent members earn no experience. Vault contents are bound to the same adventure and do not survive its permanent end.
 
-Not implemented: competitive modes, an explorable social hub, full nine starting classes, procedural floor generation, voice chat, crafting/cooking, quest chains, distinctive legendary item behaviors and production account management screens. These remain roadmap work, not hidden completed features.
+Not implemented: competitive modes, an explorable social hub, full nine starting classes, procedural floor generation, voice chat, crafting/cooking, quest chains, distinctive legendary item behaviors and advanced account recovery and profile management. These remain roadmap work, not hidden completed features.
 
 ## Mobile refresh 0.3 · 2026-11-28
 
@@ -21,3 +21,7 @@ Player-facing chains read Strike/Burst rather than L/H. Internal recipe grammar 
 Enemy windups: husk 0.30s, skulk 0.22s, elite 0.48s; chain gap 0.22s; recovery cadence 1.45s normal / 1.85s elite. Moth shots travel at 350 units/s after a 0.36s windup; the boss ring retains 1.05s readable warning. New online adventures receive 60 starting gold. Offline training receives 200 gold, a training-court shortcut and merchant access; purchases explain insufficient gold, sold-out stock and sanctuary restrictions.
 
 Protocol 2 requires the updated client because obstacle geometry and resource rules changed. No rewards can be transferred from training to online play. The new painted launch artwork has a native, skippable 1.8s title animation (1.1s with reduced motion). Android CI builds the APK; no iOS IPA/signing or physical-phone validation is claimed. Voice chat remains outstanding.
+
+## Account and party entry refresh · 2026-11-28
+
+The entry flow now uses normal email/password sign-in, account creation or guest play. A signed-in party lobby shows existing friends, requests and dungeon invites, plus new/resumable expeditions. Backend addresses and adventure codes are not part of the sign-in screen. Hero selection lists all nine jobs; Warrior, Archer and Mage are playable, while the other six are explicitly marked Coming soon. Combat VFX distinguish attacks and status effects without changing game rules.

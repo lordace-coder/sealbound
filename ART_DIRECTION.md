@@ -19,3 +19,7 @@ Player-facing chains read Strike/Burst rather than L/H. Internal recipe grammar 
 Enemy windups: husk 0.30s, skulk 0.22s, elite 0.48s; chain gap 0.22s; recovery cadence 1.45s normal / 1.85s elite. Moth shots travel at 350 units/s after a 0.36s windup; the boss ring retains 1.05s readable warning. New online adventures receive 60 starting gold. Offline training receives 200 gold, a training-court shortcut and merchant access; purchases explain insufficient gold, sold-out stock and sanctuary restrictions.
 
 Protocol 2 requires the updated client because obstacle geometry and resource rules changed. No rewards can be transferred from training to online play. The new painted launch artwork has a native, skippable 1.8s title animation (1.1s with reduced motion). Android CI builds the APK; no iOS IPA/signing or physical-phone validation is claimed. Voice chat remains outstanding.
+
+## Account and party entry refresh · 2026-11-28
+
+Account, party and hero screens use native controls in the bronze/teal menu style. Forms contain player-facing account fields, without deployment addresses. Hero cards sit in a clipped, responsive scrolling roster so portraits and buttons remain within the panel. The dedicated VFX layer adds distinct spell/attack/status presentation to the painted dungeon; it does not replace authoritative telegraphs with unrelated decorative footprints.

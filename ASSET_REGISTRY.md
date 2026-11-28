@@ -51,3 +51,7 @@ Player sheets use their existing overhead identity as reference, strict directly
 Floor brief: seamless top-down fitted slate, broad smooth painted planes, navy/teal/bronze, subtle moss, no props/text/pixel art. Pillar brief: one strict overhead octagonal slate cap with concentric bronze inlay and teal center, transparent background. Launch brief: original cinematic painterly three-raider battle against a shattered bronze bell, teal soul-light, antique-gold rune arcs, calm dark left space for native text, no baked UI or letters. All generated through built-in imagegen.
 
 assets/action-disc.svg, inlay-tile.svg and wall-tile.svg are original code-native vector assets. assets/fonts/Title.ttf is Cinzel from the existing Zodiac font assets, distributed under the included SIL Open Font License (assets/fonts/OFL.txt). The launch title is rendered natively for crisp text.
+
+## Account and party entry refresh · 2026-11-28
+
+`SigninScreen`, `PartyLobby`, `HeroSelect` and `CombatVFX` are code-native UI/presentation assets. They reuse registered portraits, fonts, colors and runtime textures. This account/social/roster/VFX pass introduces no new generated raster artwork. Roster cards for unreleased starting jobs are labeled Coming soon rather than presented as playable characters.
