@@ -44,9 +44,7 @@ func _draw()->void:
 	var texture_size:Vector2=art.get_size()*factor
 	draw_texture_rect(art,Rect2((view-texture_size)*0.5,texture_size),false)
 	# Soft navy veil preserves title readability on tablet and ultrawide crops.
-	for i in range(48):
-		var x:float=i*view.x*0.015
-		draw_rect(Rect2(x,0,view.x*0.016,view.y),Color(0.018,0.05,0.08,0.87*(1-float(i)/48)))
+	draw_polygon(PackedVector2Array([Vector2.ZERO,Vector2(view.x*0.72,0),Vector2(view.x*0.72,view.y),Vector2(0,view.y)]),PackedColorArray([Color(0.018,0.05,0.08,0.92),Color(0.018,0.05,0.08,0),Color(0.018,0.05,0.08,0),Color(0.018,0.05,0.08,0.92)]))
 	var scale_value:float=clampf(safe.size.y/720.0,0.7,1.4)
 	var anchor:=Vector2(safe.position.x+safe.size.x*0.065,safe.get_center().y)
 	var body:Font=ThemeDB.fallback_font
