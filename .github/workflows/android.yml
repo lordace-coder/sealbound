@@ -51,6 +51,8 @@ jobs:
           godot --headless --script tests/simulation_test.gd
           godot --headless --script tests/touch_test.gd
           godot --headless --script tests/expansion_test.gd
+          godot --headless --script tests/mobile_test.gd
+          godot --headless --script tests/animation_test.gd
 
   android:
     name: Android APK

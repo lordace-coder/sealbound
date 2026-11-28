@@ -12,7 +12,7 @@ static func unlock(sim:SealSimulation,p:Dictionary)->void:
 		if recipe.job==p.job and p.level>=recipe.unlock_level and not recipe.id in p.combo_unlocked:
 			p.combo_unlocked.append(recipe.id)
 			if recipe.unlock_level>1:
-				sim.message("COMBO DISCOVERED · "+recipe.name+" · "+recipe.pattern)
+				sim.message("COMBO DISCOVERED · "+recipe.name+" · "+MobileLanguage.pattern(recipe.pattern))
 				sim.fx(p.pos,"heal",1,75,"NEW COMBO")
 
 static func attack(sim:SealSimulation,p:Dictionary,token:String)->bool:
@@ -34,6 +34,7 @@ static func attack(sim:SealSimulation,p:Dictionary,token:String)->bool:
 	p.combo_window=float(sim.data.combos[p.job].window)
 	p.combo_buffer=0.0
 	p[resource]-=base_cost
+	p.resource_delay=float(sim.data.rules.resource_recovery_delay)
 	p.attack_cd=0.22 if token=="L" else 0.34
 	p.rest=false
 	p.fatigue=minf(100,p.fatigue+0.9*(1-0.18*sim.rank_of(p,"endurance")))

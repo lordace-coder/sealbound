@@ -9,6 +9,10 @@ var light: PointLight2D
 var shade: CanvasModulate
 var occluders: Array = []
 var room_cached := -1
+var tiles:DungeonTiles
+var actor_nodes:Dictionary={}
+var animation_textures:Dictionary={}
+var enemy_animation_texture:Texture2D
 var font: Font = ThemeDB.fallback_font
 var player_textures: Dictionary = {}
 var portrait_textures: Dictionary = {}
@@ -21,8 +25,16 @@ func _ready() -> void:
 		if ResourceLoader.exists(portrait_path):
 			portrait_textures[job]=load(portrait_path)
 		var path: String = "res://assets/"+job.to_lower()+".png"
-		if ResourceLoader.exists(path):
+		if ResourceLoader.exists(path) and not ResourceLoader.exists("res://assets/"+job.to_lower()+"-frames.png"):
 			player_textures[job]=load(path)
+	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+	tiles=DungeonTiles.new()
+	tiles.z_index=-2
+	add_child(tiles)
+	for job in ["Warrior","Archer","Mage"]:
+		var path:String="res://assets/"+job.to_lower()+"-frames.png"
+		if ResourceLoader.exists(path):animation_textures[job]=load(path)
+	if ResourceLoader.exists("res://assets/enemy-frames.png"):enemy_animation_texture=load("res://assets/enemy-frames.png")
 	shade = CanvasModulate.new()
 	add_child(shade)
 	var gradient := Gradient.new()
@@ -57,13 +69,16 @@ func _process(dt: float) -> void:
 		locomotion[actor.id]=float(locomotion.get(actor.id,0.0))+minf(distance,20)*0.12
 		last_player_pos[actor.id]=actor.pos
 	var focus:Vector2=game.visual_pos(game.player_id,p.get("pos",Vector2(240,850)))
-	position=Vector2(640,400)-focus.clamp(Vector2(680,530),Vector2(1800,1200))
+	var view:Vector2=get_viewport_rect().size
+	var half:Vector2=view*0.5
+	position=half-focus.clamp(SealSimulation.ARENA.position+half,SealSimulation.ARENA.end-half)
 	light.visible = s.room == 2
 	light.position = game.visual_pos(game.player_id,p.get("pos",Vector2(1240,850)))
 	light.texture_scale = 1.0 if game.low_lighting else 1.25
 	shade.color = Color(0.14,0.2,0.27) if s.room == 2 else Color.WHITE
 	if room_cached != s.room:
 		room_cached = s.room
+		tiles.build(s.room,game.sim.data.rooms[s.room].obstacles)
 		for o in occluders:
 			o.queue_free()
 		occluders.clear()
@@ -74,6 +89,7 @@ func _process(dt: float) -> void:
 			occ.occluder = poly
 			add_child(occ)
 			occluders.append(occ)
+	update_animated_actors(s)
 	queue_redraw()
 
 func text(pos: Vector2, line: String, size: int, color: Color) -> void:
@@ -84,19 +100,8 @@ func _draw() -> void:
 		return
 	var s: Dictionary = game.current_state()
 	var room: Dictionary = game.sim.data.rooms[s.room]
-	# Purpose-built room templates; stable tile variation, never random scatter.
-	draw_rect(Rect2(20,112,2440,1510),Color("101f2a"))
-	for y in range(maxi(120,int(-position.y)/40*40),mini(1600,int(-position.y+840)/40*40),40):
-		for x in range(maxi(40,int(-position.x)/40*40),mini(2440,int(-position.x+1320)/40*40),40):
-			var n: int = absi((x * 177 + y * 233 + s.room * 13) % 19)
-			var c := Color("1a2c37").lightened(n * 0.002)
-			draw_rect(Rect2(x+1,y+1,38,38),c)
-			if n < 3:
-				draw_line(Vector2(x+4,y+6),Vector2(x+17,y+10),Color("2a3c43"),1)
-	for x in [48,2425]:
-		draw_rect(Rect2(x,130,7,1470),Color("1a4c52"))
-		draw_rect(Rect2(x+2,130,2,1470),TEAL * Color(1,1,1,0.3))
-	draw_rect(SealSimulation.ARENA,Color("486067"),false,2)
+	draw_rect(SealSimulation.ARENA,Color("8b805e"),false,7)
+	draw_rect(SealSimulation.ARENA.grow(-10),Color("163b43"),false,12)
 	# Processional etchings and water sluices.
 	for x in [270,640,1010]:
 		draw_arc(Vector2(x,430),75,0,TAU,48,Color("35454a"),1)
@@ -122,21 +127,15 @@ func _draw() -> void:
 		for i in range(12):
 			var dir := Vector2.from_angle(i * TAU / 12)
 			draw_line(Vector2(1840,850)+dir*248,Vector2(1840,850)+dir*268,GOLD * Color(1,1,1,0.5),2)
-	for rect in room.obstacles:
-		var box := Rect2(rect[0],rect[1],rect[2],rect[3])
-		draw_rect(box.grow(5),Color("0c1820"))
-		draw_rect(box,Color("34464c"))
-		draw_rect(box.grow(-5),Color("293d45"))
-		draw_line(box.position,box.position+Vector2(box.size.x,0),Color("798078"),3)
-		draw_circle(box.get_center(),minf(box.size.x,box.size.y)*0.27,Color("3d5555"))
+	# Cached wall tiles exactly match the authoritative 128-unit obstacle grid.
 	# Exits are explicit, shared transitions validated by simulation.
 	if s.room in s.cleared:
 		draw_rect(Rect2(2405,785,35,120),TEAL * Color(1,1,1,0.22))
 		draw_line(Vector2(2420,800),Vector2(2420,890),TEAL,4)
-		text(Vector2(2320,770),"ASCEND" if s.room == 4 else "ENTER",13,TEAL)
+		text(Vector2(2320,770),"ASCEND" if s.room == 4 else "EXIT",13,TEAL)
 	if s.room > 0 and s.enemies.is_empty():
 		draw_line(Vector2(90,810),Vector2(90,890),GOLD,4)
-		text(Vector2(95,790),"E  RETURN",13,GOLD)
+		text(Vector2(95,790),"RETURN",13,GOLD)
 	for loot in s.loot:
 		var at: Vector2 = loot.pos
 		var color := GOLD if loot.kind in ["gold","chest"] else TEAL
@@ -200,7 +199,7 @@ func draw_player(p: Dictionary) -> void:
 	var dir: Vector2 = p.aim
 	var side := dir.orthogonal()
 	# Compact overhead hood, shoulders, cloak and weapon attachment.
-	if not player_textures.has(p.job):
+	if not player_textures.has(p.job) and not animation_textures.has(p.job):
 		var body := PackedVector2Array([at+dir*10+side*13,at-dir*17+side*17,at-dir*12,at-dir*17-side*17,at+dir*10-side*13])
 		draw_colored_polygon(body,color.darkened(0.35))
 		draw_line(at+side*13,at-side*13,color,7)
@@ -208,8 +207,8 @@ func draw_player(p: Dictionary) -> void:
 		draw_circle(at+dir*4,6,INK)
 		draw_line(at+dir*8-side*3,at+dir*8+side*3,TEAL,2)
 	var hand := at+side*15+dir*7
-	if player_textures.has(p.job):
-		draw_player_sprite(p,at,dir)
+	if player_textures.has(p.job) or animation_textures.has(p.job):
+		if not animation_textures.has(p.job):draw_player_sprite(p,at,dir)
 		if p.rest:
 			text(at+Vector2(-30,-56),"BREATHING",10,TEAL)
 		if p.revive>0:
@@ -263,6 +262,9 @@ func draw_enemy(e: Dictionary) -> void:
 	if e.flash > 0 and not game.reduced_flashes:
 		color = Color("fff0dd")
 	draw_circle(at+Vector2(0,10),32 if e.kind == "elite" else 21,Color(0,0,0,0.3))
+	if enemy_animation_texture!=null:
+		if e.kind!="boss":bar(at+Vector2(-22,-39),Vector2(44,5),e.hp/e.max_hp,RED)
+		return
 	match e.kind:
 		"boss":
 			draw_circle(at,72,Color("0c1b24"))
@@ -303,3 +305,21 @@ func draw_enemy(e: Dictionary) -> void:
 func bar(pos: Vector2, size: Vector2, value: float, color: Color) -> void:
 	draw_rect(Rect2(pos,size),INK)
 	draw_rect(Rect2(pos,Vector2(size.x*clampf(value,0,1),size.y)),color)
+
+func update_animated_actors(s:Dictionary)->void:
+	var alive:Array=[]
+	for p in s.players.values():
+		if not animation_textures.has(p.job):continue
+		var key:String="player_"+p.id;alive.append(key)
+		if not actor_nodes.has(key):
+			var actor:=ActorAnimation.new();actor.configure_player(animation_textures[p.job]);actor.z_index=2;add_child(actor);actor_nodes[key]=actor
+		actor_nodes[key].update_player(p,game.visual_pos(p.id,p.pos),game.clock)
+	if enemy_animation_texture!=null:
+		for e in s.enemies:
+			var key:String="enemy_"+str(e.id);alive.append(key)
+			if not actor_nodes.has(key):
+				var actor:=ActorAnimation.new();actor.configure_enemy(enemy_animation_texture,["husk","skulk","moth","elite","boss"].find(e.kind),180 if e.kind=="boss" else (110 if e.kind=="elite" else 84));actor.z_index=1;add_child(actor);actor_nodes[key]=actor
+			var target:Vector2=Vector2(e.get("memory",e.pos+Vector2.RIGHT))
+			actor_nodes[key].update_enemy(e,game.enemy_visual(e.id,e.pos),game.clock,target)
+	for key in actor_nodes.keys():
+		if not key in alive:actor_nodes[key].queue_free();actor_nodes.erase(key)

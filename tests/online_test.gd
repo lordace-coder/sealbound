@@ -33,7 +33,7 @@ func run()->void:
 	a.send({"type":"inventory","action":"deposit_supply","item":"potion","quantity":1})
 	check(await a.inventory_done,"Online vault deposit acknowledged after persistence")
 	check(states.a.players[a.my_id].inventory.potion==2 and states.a.players[a.my_id].vault_supplies.potion==1,"Godot decodes inventory snapshot")
-	a.send({"type":"inventory","action":"buy","item":"mantle","quantity":1})
+	a.send({"type":"inventory","action":"buy","item":"resurrection","quantity":2})
 	check(not await a.inventory_done,"Server rejects unaffordable purchase")
 	check((await a.social("request",b.my_id)).get("ok",false),"Friend request from Godot")
 	check((await b.social("accept",a.my_id)).get("ok",false),"Friend accepts from second Godot client")

@@ -33,3 +33,21 @@ These are recorded reproducible briefs for the delivered assets. The generated-i
 - portrait-mage.png: 1254 × 1254 pixels.
 - portrait-warrior.png: 1254 × 1254 pixels.
 - warrior.png: 1355 × 1161 pixels.
+
+## Mobile runtime assets 0.3
+
+| Asset | Size | Source | Use |
+|---|---|---|---|
+| painted-floor.png | 1254×1254 | exec-d89291db-419e-48dc-aed1-f7c4c26d1d5d.png | painted environment / launch art |
+| painted-pillar.png | 1254×1254 | exec-218a28d0-6437-4a53-adcb-e67bf48ec473.png | painted environment / launch art |
+| warrior-frames.png | 1254×1254 | exec-67f82d30-56bb-4a16-901b-061b02052f87.png | 4×4 idle/run/attack/dodge frames |
+| archer-frames.png | 1254×1254 | exec-c0dd1fc5-8c8f-4cdb-9f4c-74b3992bf834.png | 4×4 idle/run/attack/dodge frames |
+| mage-frames.png | 1247×1261 | exec-52377005-ad3b-4ea8-a882-b21e0d2e13e6.png | 4×4 idle/run/attack/dodge frames |
+| enemy-frames.png | 1374×1145 | exec-b27674a7-eb60-4458-9d7a-c4e8349570f6.png | 6×5 enemy atlas |
+| launch-art.png | 1672×941 | exec-1a35163f-0134-4eba-b859-a3a00b97d20c.png | painted environment / launch art |
+
+Player sheets use their existing overhead identity as reference, strict directly-above camera facing right, four equal columns/four rows, consistent silhouettes and transparent padding. Rows: idle, run, attack, dodge. Enemy sheet: six columns/five rows, one enemy kind per row; columns idle, move A, move B, windup, strike, recovery. Runtime alpha threshold removes residual low-alpha background from enemy cells. Per-frame hood registration in data/animation_pivots.json was calculated with read-only image analysis; no image pixels were edited.
+
+Floor brief: seamless top-down fitted slate, broad smooth painted planes, navy/teal/bronze, subtle moss, no props/text/pixel art. Pillar brief: one strict overhead octagonal slate cap with concentric bronze inlay and teal center, transparent background. Launch brief: original cinematic painterly three-raider battle against a shattered bronze bell, teal soul-light, antique-gold rune arcs, calm dark left space for native text, no baked UI or letters. All generated through built-in imagegen.
+
+assets/action-disc.svg, inlay-tile.svg and wall-tile.svg are original code-native vector assets. assets/fonts/Title.ttf is Cinzel from the existing Zodiac font assets, distributed under the included SIL Open Font License (assets/fonts/OFL.txt). The launch title is rendered natively for crisp text.

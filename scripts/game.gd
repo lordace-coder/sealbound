@@ -69,6 +69,10 @@ var form_password: LineEdit
 var form_adventure: LineEdit
 var network_status: Label
 var waiting_for_state := false
+var inventory_feedback:=""
+var last_hud_room:=-1
+var applied_safe:=Rect2()
+var safe_area_override:=Vector4(-1,-1,-1,-1)
 
 func _ready() -> void:
 	get_window().title = "SEALBOUND · The Hollow Choir"
@@ -88,9 +92,14 @@ func _ready() -> void:
 	net.admitted.connect(func(id: String): player_id = id; waiting_for_state = true)
 	net.received.connect(receive_state)
 	net.chat_line.connect(show_notice)
+	get_viewport().size_changed.connect(viewport_changed)
 	load_settings()
 	make_audio()
 	show_hub()
+	if not "--script" in OS.get_cmdline_args() and not "--practice" in OS.get_cmdline_user_args():
+		var intro:=LaunchScreen.new()
+		gui.add_child(intro)
+		intro.start(reduced_flashes)
 	if "--practice" in OS.get_cmdline_user_args():
 		start_practice()
 
@@ -129,13 +138,15 @@ func show_notice(line: String) -> void:
 
 func _process(dt: float) -> void:
 	clock += dt
+	if is_instance_valid(screen) and layout_metrics().safe!=applied_safe:viewport_changed()
 	notice_time = maxf(0,notice_time-dt)
 	if mode == "play":
 		var s := current_state()
+		if modal=="" and last_hud_room!=int(s.room):build_hud()
 		for p in s.players.values():
 			var target: Vector2 = predicted if online and p.id == player_id else p.pos
 			var previous: Vector2 = visual_positions.get(p.id,target)
-			visual_positions[p.id] = previous.lerp(target,1-exp(-dt*24)) if previous.distance_to(target)<180 else target
+			visual_positions[p.id] = target if p.id==player_id else (previous.lerp(target,1-exp(-dt*24)) if previous.distance_to(target)<180 else target)
 		for e in s.enemies:
 			enemy_positions[e.id] = Vector2(enemy_positions.get(e.id,e.pos)).lerp(e.pos,1-exp(-dt*20))
 		for i in skill_buttons.size():
@@ -143,6 +154,7 @@ func _process(dt: float) -> void:
 				continue
 			var skill: String = s.players[player_id].slots[i]
 			skill_buttons[i].cooldown = s.players[player_id].cd.get(skill,0.0)
+			skill_buttons[i].max_cooldown=float(sim.data.skills[skill].cooldown) if sim.data.skills.has(skill) else 1.0
 			skill_buttons[i].queue_redraw()
 		if modal == "" and s.ended:
 			show_ended()
@@ -151,23 +163,19 @@ func _process(dt: float) -> void:
 func _physics_process(dt: float) -> void:
 	if mode != "play":
 		return
-	accumulator += dt
-	if accumulator < 1.0/30:
-		return
-	var tick := accumulator
-	accumulator = 0
 	var s := current_state()
-	if s.ended or not s.players.has(player_id):
-		return
+	if s.ended or not s.players.has(player_id):return
 	var move := Vector2.ZERO
-	if modal == "":
-		move = Vector2(float(Input.is_physical_key_pressed(binds.right))-float(Input.is_physical_key_pressed(binds.left)),float(Input.is_physical_key_pressed(binds.down))-float(Input.is_physical_key_pressed(binds.up))).limit_length(1)
-		if mobile and move_analog.length()>0:
-			move = move_analog
-	var p: Dictionary = s.players[player_id]
-	var aim: Vector2 = p.pos.direction_to(get_global_mouse_position()-world.position)
-	if mobile:
-		aim = aim_analog
+	if modal=="":
+		move=Vector2(float(Input.is_physical_key_pressed(binds.right))-float(Input.is_physical_key_pressed(binds.left)),float(Input.is_physical_key_pressed(binds.down))-float(Input.is_physical_key_pressed(binds.up))).limit_length(1)
+		if mobile and move_analog.length()>0:move=move_analog
+	var p:Dictionary=s.players[player_id]
+	var aim:Vector2=aim_analog if mobile else p.pos.direction_to(get_global_mouse_position()-world.position)
+	if online:predicted=sim.move_body(predicted,move*float(sim.data.rules.speed)*dt)
+	accumulator+=dt
+	if online and accumulator<1.0/30.0:return
+	var tick:float=accumulator
+	accumulator=0.0
 	seq += 1
 	var action: String = action_queue.pop_front() if not action_queue.is_empty() else ""
 	var attacking: bool = aim_engaged if mobile else Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
@@ -178,7 +186,6 @@ func _physics_process(dt: float) -> void:
 		history.append(packet)
 		if history.size()>30:
 			history.pop_front()
-		predicted = sim.move_body(predicted,move*float(sim.data.rules.speed)*tick)
 	elif modal == "":
 		sim.submit(player_id,packet)
 		while tick > 0:
@@ -225,16 +232,20 @@ func clear_ui() -> void:
 	if is_instance_valid(screen):
 		screen.queue_free()
 	screen = Control.new()
-	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	screen.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gui.add_child(screen)
+	apply_mobile_layout()
 
 func style(fill: Color, border: Color) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
 	box.bg_color = fill
 	box.border_color = border
 	box.set_border_width_all(1)
-	box.set_corner_radius_all(5)
+	box.set_corner_radius_all(12)
+	box.anti_aliasing=true
+	box.shadow_color=Color(0.01,0.025,0.04,0.4)
+	box.shadow_size=4
 	return box
 
 func button(line: String, rect: Rect2, callback: Callable, accent: bool = false) -> Button:
@@ -304,7 +315,7 @@ func show_hub() -> void:
 	button("SAVED RUNS",Rect2(260,527,158,46),show_saves)
 	button("SETTINGS",Rect2(88,589,158,44),show_settings)
 	button("FIELD GUIDE",Rect2(260,589,158,44),show_codex)
-	label("GODOT 4  /  PLAYABLE DEVELOPMENT BUILD 0.1",Vector2(88,730),12,MUTED)
+	label("MOBILE ALPHA 0.3  /  ANDROID + iOS LAYOUT",Vector2(88,730),12,MUTED)
 	label("PRIVATE ONLINE EXPEDITIONS · 1–4 PLAYERS",Vector2(790,730),12,TEAL)
 
 func show_jobs() -> void:
@@ -339,13 +350,15 @@ func start_practice() -> void:
 	adventure_id="run_"+str(Time.get_unix_time_from_system()).replace(".","_")
 	sim.new_adventure(int(Time.get_unix_time_from_system()))
 	sim.add_player(player_id,selected_job)
+	sim.state.players[player_id].inventory.gold=200
+	sim.state.training_wallet_granted=true
 	seq=0
 	mode="play"
 	modal=""
 	visual_positions.clear()
 	save_practice()
 	build_hud()
-	show_notice("WASD move · mouse aim & attack · SPACE dodge · E interact · TAB Ways")
+	show_notice("Training wallet: 200 gold. Tap TRAIN to fight or MERCHANT to buy supplies.")
 
 func show_online() -> void:
 	modal="online"
@@ -439,6 +452,10 @@ func resume_practice(id:String)->void:
 	for e in saved.enemies:
 		sim.next_id=maxi(sim.next_id,int(e.id)+1)
 	InventorySystem.initialize(sim.state.players.solo)
+	if not sim.state.get("training_wallet_granted",false):
+		sim.state.players.solo.inventory.gold+=200
+		sim.state.training_wallet_granted=true
+		save_practice()
 	ComboSystem.unlock(sim,sim.state.players.solo)
 	seq=int(saved.players.solo.seq)+1
 	mode="play"
@@ -453,49 +470,6 @@ func use_item(action:String)->void:
 	modal=""
 	build_hud()
 	queue_action(action)
-
-func build_hud()->void:
-	clear_ui()
-	if mode!="play":
-		return
-	if mobile:
-		move_stick=TouchStick.new()
-		move_stick.position=Vector2(28,535)
-		move_stick.size=Vector2(235,235)
-		move_stick.radius=78*touch_scale
-		move_stick.control_opacity=touch_opacity
-		move_stick.changed.connect(func(direction:Vector2,_engaged:bool):move_analog=direction)
-		screen.add_child(move_stick)
-		aim_stick=TouchStick.new()
-		aim_stick.aim_stick=true
-		aim_stick.position=Vector2(1017,535)
-		aim_stick.size=Vector2(235,235)
-		aim_stick.radius=78*touch_scale
-		aim_stick.control_opacity=touch_opacity
-		aim_stick.tint=Color("e9bf7b")
-		aim_stick.changed.connect(aim_changed)
-		aim_stick.tapped.connect(queue_action.bind("combo"))
-		screen.add_child(aim_stick)
-	for i in range(4):
-		var p:Dictionary=current_state().players.get(player_id,{})
-		var skill:String=p.get("slots",["","","",""])[i]
-		var titles:Dictionary={"cleave":"CRESCENT","volley":"VOLLEY","fireball":"CINDER","aegis":"AEGIS","rupture":"RUPTURE","nova":"NOVA","blink":"GHOST","mend":"MEND","summon":"FAMILIAR"}
-		var glyphs:Dictionary={"cleave":"╱","volley":"⋙","fireball":"✦","aegis":"◇","rupture":"✹","nova":"◎","blink":"»","mend":"+","summon":"♧"}
-		var b:=touch_button(titles.get(skill,"EMPTY"),glyphs.get(skill,"·"),Vector2(440+i*94,681),74,queue_action.bind("skill"+str(i)))
-		skill_buttons.append(b)
-	touch_button("DODGE","»",Vector2(913,647),84,queue_action.bind("dodge"),TEAL)
-	touch_button("INTERACT","◇",Vector2(1090,424),72,queue_action.bind("interact"),GOLD)
-	heavy_button=touch_button("FOCUS" if current_state().players[player_id].job=="Mage" else "HEAVY","╋",Vector2(912,527),64,queue_action.bind("combo_h"),GOLD)
-	touch_button("TONIC","+",Vector2(56,435),64,queue_action.bind("potion"),RED)
-	touch_button("BREATHE","≈",Vector2(150,435),64,queue_action.bind("rest"),TEAL)
-	touch_button("REGROUP","!",Vector2(275,693),58,ping)
-	button("WAYS",Rect2(1005,22,76,35),show_ways)
-	button("COMBOS",Rect2(1005,68,100,32),show_combos)
-	if online:
-		button("FRIENDS",Rect2(1115,68,100,32),show_friends)
-	button("BAG",Rect2(1090,22,66,35),show_inventory)
-	button("Ⅱ",Rect2(1168,22,46,35),show_pause)
-	show_notice("LEFT · MOVE     RIGHT DRAG · AIM & ATTACK     RIGHT TAP · COMBO")
 
 func aim_changed(direction:Vector2,engaged:bool)->void:
 	aim_engaged=engaged
@@ -538,7 +512,7 @@ func show_pause()->void:
 	button("RETURN TO EXPEDITION",Rect2(140,260,360,55),close_modal,true)
 	button("SETTINGS",Rect2(140,340,360,50),show_settings)
 	button("SUSPEND & RETURN TO HUB",Rect2(140,415,360,50),leave_game)
-	label("WASD Move           MOUSE Aim\nLMB Attack             SHIFT + LMB Heavy\nSPACE Dodge        1–4 Active abilities\nR Rest                      E Interact / revive\nQ Tonic                    F Ration\nTAB Ways                I Inventory\nG Regroup ping",Vector2(640,260),20,MUTED)
+	label("LEFT STICK · Move\nRIGHT STICK · Aim & fire\nSTRIKE + BURST · Build attack chains\nDODGE · Evade an attack\nSKILL BELT · Four equipped abilities\nREST · Recover behind cover\nINTERACT · Loot, gate or revive\nTONIC · Restore health",Vector2(640,260),18,MUTED)
 	if online:
 		label("Adventure code (share with your party):\n"+net.adventure,Vector2(140,540),16,TEAL)
 
@@ -566,8 +540,8 @@ func ping()->void:
 func show_codex()->void:
 	modal="codex"
 	modal_base("FIELD GUIDE · THE DROWNED BELFRY","A compact survival guide for the first expedition.")
-	label("THE PROCESSION\nCantors chase with slow, readable strikes.\nReed Knives approach from the flanks.\nGlass Moths retreat and fire projectiles.\nThe Tithe Collector marks the ground twice.\n\nTHE UNLIT ARCHIVE\nYour lantern casts light and obstacle shadows.\nAdvance carefully; the dark conceals danger.",Vector2(140,250),18,MUTED)
-	label("THE HOLLOW CHOIR\nThree phases. Every third attack is a death ring.\nThe ring's center and outer edge are safe.\nMove out of marked circles before they fill.\nThe fractured bell summons lesser voices.\n\nSURVIVE TOGETHER\nRest for ~15 seconds to clear full fatigue.\nReach a fallen body, press E, stand still for 3s.\nThree Seals recover wipes; the next ends the run.",Vector2(675,250),18,MUTED)
+	label("THE PROCESSION\nCantors pursue with fast three-hit chains.\nReed Knives approach from the flanks.\nGlass Moths retreat and fire projectiles.\nThe Tithe Collector uses a heavy three-hit sweep.\n\nTHE UNLIT ARCHIVE\nYour lantern casts light and obstacle shadows.\nAdvance carefully; the dark conceals danger.",Vector2(140,250),18,MUTED)
+	label("THE HOLLOW CHOIR\nThree phases. Every third attack is a death ring.\nThe ring's center and outer edge are safe.\nMove out of marked circles before they fill.\nThe fractured bell summons lesser voices.\n\nSURVIVE TOGETHER\nRest for ~15 seconds to clear full fatigue.\nReach a fallen body, tap INTERACT, stand still for 3s.\nThree Seals recover wipes; the next ends the run.",Vector2(675,250),18,MUTED)
 
 func toggle_setting(value:bool,key:String)->void:
 	set(key,value)
@@ -647,96 +621,12 @@ func play_sound(kind:String)->void:
 func write(pos:Vector2,line:String,size_value:int,color:Color=IVORY)->void:
 	draw_string(font,pos,line,HORIZONTAL_ALIGNMENT_LEFT,-1,size_value,color)
 
-func gauge(pos:Vector2,width:float,value:float,color:Color)->void:
-	draw_rect(Rect2(pos,Vector2(width,7)),Color("213440"))
-	draw_rect(Rect2(pos,Vector2(width*clampf(value,0,1),7)),color)
-
-func _draw()->void:
-	if mode=="hub":
-		draw_texture_rect(art,Rect2(0,0,1280,800),false)
-		draw_rect(Rect2(0,0,570,800),Color(0.025,0.065,0.09,0.78))
-		draw_line(Vector2(55,174),Vector2(55,650),Color(GOLD,0.65),2)
-		return
-	var s:=current_state()
-	if not s.players.has(player_id):
-		return
-	var p:Dictionary=s.players[player_id]
-	# Compact mobile HUD: the battlefield occupies the screen behind the thumb controls.
-	draw_style_box(style(Color("0d202b",0.93),Color("456264")),Rect2(22,16,320,87))
-	draw_circle(Vector2(65,58),28,Color("314650"))
-	draw_arc(Vector2(65,58),29,0,TAU,40,Color(sim.data.jobs[p.job].color),2)
-	var portrait:Texture2D=world.portrait_textures.get(p.job)
-	if portrait!=null:
-		draw_texture_rect(portrait,Rect2(33,26,65,65),false)
-	else:
-		write(Vector2(53,65),p.job.left(1),23,GOLD)
-	write(Vector2(107,37),p.job.to_upper()+"  LV."+str(p.level),12,IVORY)
-	gauge(Vector2(107,46),210,p.hp/sim.max_hp(p),Color("e38073"))
-	gauge(Vector2(107,62),100,p.mana/sim.data.jobs[p.job].mana,Color("7bb9eb"))
-	gauge(Vector2(217,62),100,p.stamina/sim.data.jobs[p.job].stamina,TEAL)
-	write(Vector2(107,89),"%d HP   ·   %d WAY POINTS" % [p.hp,p.points],11,MUTED)
-	draw_style_box(style(Color("0d202b",0.86),Color("334d53")),Rect2(434,18,412,60))
-	var room_name:String=sim.data.rooms[s.room].name.to_upper()
-	var width:float=font.get_string_size(room_name,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x
-	write(Vector2(640-width*0.5,43),room_name,18,IVORY)
-	write(Vector2(529,65),"FLOOR %02d   ·   %s" % [s.floor,"ONLINE PARTY" if online else "PRACTICE"],11,TEAL)
-	for i in range(3):
-		draw_arc(Vector2(880+i*26,38),7,0,TAU,6,GOLD if i<s.seals else Color("3f4b4d"),2)
-	write(Vector2(875,67),"SEALS",10,MUTED)
-	if p.fatigue>65:
-		draw_style_box(style(Color("332727",0.9),RED),Rect2(455,92,370,32))
-		write(Vector2(478,113),"FATIGUED · tap BREATHE behind cover",13,GOLD)
-	elif s.room==0:
-		write(Vector2(465,113),"SANCTUARY · restore, learn, prepare",14,TEAL)
-	for boss in s.enemies:
-		if boss.kind=="boss":
-			draw_style_box(style(Color("15252b",0.95),Color("75644a")),Rect2(390,87,500,43))
-			write(Vector2(435,105),"THE HOLLOW CHOIR · VOICE %d" % boss.phase,12,GOLD)
-			gauge(Vector2(408,117),464,boss.hp/boss.max_hp,RED)
-	var line:String=notice if notice_time>0 else (s.log[-1] if s.log.size()>0 else "")
-	if p.dead:
-		line="FALLEN · an ally can recover your body with a Soul Thread."
-	if line!="":
-		draw_style_box(style(Color("0c1d27",0.8),Color("345452",0.3)),Rect2(300,616,680,34))
-		var line_width:float=font.get_string_size(line.left(93),HORIZONTAL_ALIGNMENT_LEFT,-1,12).x
-		write(Vector2(640-line_width/2,638),line.left(93),12,TEAL)
-	var map_box:=Rect2(855,112,172,105)
-	draw_rect(map_box,Color("0c1d27",0.86))
-	draw_rect(map_box,Color("345452"),false,1)
-	for obstacle in sim.data.rooms[s.room].obstacles:
-		draw_rect(Rect2(map_box.position+(Vector2(obstacle[0],obstacle[1])-SealSimulation.ARENA.position)/SealSimulation.ARENA.size*map_box.size,Vector2(obstacle[2],obstacle[3])/SealSimulation.ARENA.size*map_box.size),Color("5e7374"))
-	for enemy in s.enemies:
-		draw_circle(map_box.position+(enemy.pos-SealSimulation.ARENA.position)/SealSimulation.ARENA.size*map_box.size,2,RED)
-	for ally in s.players.values():
-		draw_circle(map_box.position+(ally.pos-SealSimulation.ARENA.position)/SealSimulation.ARENA.size*map_box.size,3,TEAL if ally.online else MUTED)
-	if s.get("wave_pending",false):
-		write(Vector2(850,237),"REINFORCEMENTS  %.1fs"%float(s.wave_timer),13,RED)
-	elif s.room>0:
-		write(Vector2(850,237),"WAVE %d / %d"%[int(s.get("wave",1)),int(sim.data.rooms[s.room].waves)],13,GOLD)
-	if aim_engaged:
-		var at:Vector2=visual_pos(player_id,p.pos)+world.position
-		var dir:Vector2=aim_analog
-		for i in range(4):
-			draw_line(at+dir*(50+i*23),at+dir*(61+i*23),Color(TEAL,0.6-float(i)*0.12),2)
-		var target:Vector2=at+dir*160
-		draw_arc(target,11,0,TAU,24,Color(TEAL,0.55),1)
-	if p.get("combo_step",0)>0 and p.get("combo_window",0)>0:
-		var combo:Dictionary=sim.data.combos[p.job]
-		var step:int=int(p.combo_step)
-		var title:String=p.get("combo_chain","").replace("L","● ").replace("H","◆ ")
-		if p.get("combo_last","")!="":
-			title+=" · "+p.combo_last
-		write(Vector2(515,584),title.to_upper(),17,GOLD)
-		for i in range(4):
-			draw_circle(Vector2(594+i*28,600),5,GOLD if i<step else Color("36535b"))
-		gauge(Vector2(550,609),180,float(p.combo_window)/float(combo.window),GOLD)
-
 func show_combos()->void:
 	if mode!="play":
 		return
 	modal="combos"
 	var p:Dictionary=current_state().players[player_id]
-	modal_base("COMBO CODEX · "+p.job.to_upper(),"L = tap right analog. H = tap Heavy / Focus. Continue within 0.85s. New recipes unlock as you level in this adventure.")
+	modal_base("COMBO CODEX · "+p.job.to_upper(),"Tap STRIKE or BURST in the order shown. You can also tap the aim stick for Strike. New chains unlock as you level.")
 	var scroll:=ScrollContainer.new()
 	scroll.position=Vector2(125,230)
 	scroll.size=Vector2(1025,425)
@@ -750,8 +640,10 @@ func show_combos()->void:
 			continue
 		var unlocked:bool=recipe.id in p.get("combo_unlocked",[])
 		var row:=Label.new()
-		row.text="%s   %s  ·  %s\n%s  ·  %s" % ["UNLOCKED" if unlocked else "LEVEL "+str(int(recipe.unlock_level)),recipe.name,recipe.pattern,recipe.effect.to_upper(),recipe.shape.to_upper()]
+		row.text="%s   %s\n%s\n%s  ·  %s" % ["UNLOCKED" if unlocked else "LEVEL "+str(int(recipe.unlock_level)),recipe.name,MobileLanguage.pattern(recipe.pattern),recipe.effect.to_upper(),recipe.shape.to_upper()]
 		row.add_theme_font_size_override("font_size",18)
+		row.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		row.custom_minimum_size=Vector2(970,96)
 		row.add_theme_color_override("font_color",TEAL if unlocked else MUTED)
 		list.add_child(row)
 	label("Finisher branches include roots, knockback, pulls, exposure, stagger, burning, slows, shields and recovery.",Vector2(130,682),13,GOLD)
@@ -830,7 +722,7 @@ func panel_at(rect:Rect2)->Panel:
 	return panel
 
 func inventory_tab(tab:String)->void:
-	bag_tab=tab;selected_item="";bag_search="";show_inventory()
+	bag_tab=tab;selected_item="";bag_search="";inventory_feedback="";show_inventory()
 
 func inventory_select(id:String,origin:String)->void:
 	selected_item=id;selected_origin=origin;show_inventory()
@@ -838,10 +730,11 @@ func inventory_select(id:String,origin:String)->void:
 func inventory_action(action:String,id:String,quantity:int=1)->void:
 	if online:
 		net.send({"type":"inventory","action":action,"item":id,"quantity":quantity})
-		await net.inventory_done
+		var success:bool=await net.inventory_done
+		inventory_feedback="Transaction completed." if success else "Transaction rejected. Check gold, stock and sanctuary access."
 	else:
-		if not InventorySystem.transact(sim,current_state().players[player_id],action,id,quantity):
-			show_notice("Action unavailable. Check sanctuary, gold, stock and storage space.")
+		var success:bool=InventorySystem.transact(sim,current_state().players[player_id],action,id,quantity)
+		inventory_feedback="Transaction completed." if success else "Check gold, stock, sanctuary access and bag space."
 		save_practice()
 	if modal=="inventory":show_inventory()
 
@@ -944,7 +837,16 @@ func show_inventory()->void:
 		for i in actions.size():
 			var a:Array=actions[i]
 			var b:=button(a[0],Rect2(870,538+i*36,250,35),inventory_action.bind(a[1],selected_item,a[2]),i==0)
-			b.disabled=current_state().room!=0 or p.dead
+			var reason:String=""
+			if current_state().room!=0:reason="Return to the sanctuary to trade."
+			elif p.dead:reason="Revive before using the merchant."
+			elif selected_origin=="shop":
+				if int(chosen.count)<=0:reason="Sold out until the next floor."
+				elif p.inventory.gold<chosen.price:reason="Need %d more gold."%int(chosen.price-p.inventory.gold)
+				elif chosen.slot!="" and p.bag.size()>=27:reason="Bag full. Store or sell an item."
+			b.disabled=reason!=""
+			if reason!="":wrapped_label(reason,Rect2(870,595,248,65),16)
+	if inventory_feedback!="":wrapped_label(inventory_feedback,Rect2(125,653,670,35),16)
 	label("QUICK USE  ·  Tonic restores 55 HP  /  Ration restores 35 hunger.    Storage and gear are lost when this adventure ends.",Vector2(125,681),13,TEAL)
 
 func choose_way(way:String)->void:
@@ -1006,3 +908,144 @@ func wrapped_label(line:String,rect:Rect2,font_size:int)->Label:
 	result.text=line
 	screen.add_child(result)
 	return result
+
+func layout_metrics()->Dictionary:
+	var view:Vector2=get_viewport_rect().size
+	return MobileLayout.measure(view,safe_area_override if safe_area_override.x>=0 else MobileLayout.device_insets(view))
+
+func apply_mobile_layout()->void:
+	if not is_instance_valid(screen):return
+	var layout:Dictionary=layout_metrics()
+	applied_safe=layout.safe
+	if mode=="play" and modal=="":
+		screen.position=Vector2.ZERO;screen.scale=Vector2.ONE;screen.size=get_viewport_rect().size
+	else:
+		screen.position=layout.menu_origin;screen.scale=Vector2.ONE*layout.menu_scale;screen.size=Vector2(1280,800)
+	queue_redraw()
+
+func viewport_changed()->void:
+	if mode=="play" and modal=="":build_hud()
+	else:apply_mobile_layout()
+
+func training_court()->void:
+	if online:return
+	sim.enter_room(1)
+	var p:Dictionary=sim.state.players[player_id]
+	for i in mini(3,sim.state.enemies.size()):
+		sim.state.enemies[i].pos=p.pos+Vector2(240+i*85,(i-1)*75)
+	visual_positions.clear();enemy_positions.clear()
+	build_hud()
+	show_notice("TRAINING · attacks spend energy. Fight, dodge, and watch your bars.")
+
+func practice_sanctuary()->void:
+	if online:return
+	sim.enter_room(0);visual_positions.clear();enemy_positions.clear();build_hud()
+
+func merchant()->void:
+	bag_tab="shop";selected_item="";show_inventory()
+
+func build_hud()->void:
+	clear_ui()
+	if mode!="play":return
+	var metrics:Dictionary=layout_metrics()
+	var safe:Rect2=metrics.safe
+	var end:Vector2=safe.end
+	if mobile:
+		move_stick=TouchStick.new();move_stick.position=metrics.move.position;move_stick.size=metrics.move.size
+		move_stick.radius=70*clampf(touch_scale,0.8,1.15);move_stick.control_opacity=touch_opacity
+		move_stick.changed.connect(func(direction:Vector2,_engaged:bool):move_analog=direction)
+		screen.add_child(move_stick)
+		aim_stick=TouchStick.new();aim_stick.aim_stick=true;aim_stick.position=metrics.aim.position;aim_stick.size=metrics.aim.size
+		aim_stick.radius=70*clampf(touch_scale,0.8,1.15);aim_stick.control_opacity=touch_opacity;aim_stick.tint=GOLD
+		aim_stick.changed.connect(aim_changed);aim_stick.tapped.connect(queue_action.bind("combo"))
+		screen.add_child(aim_stick)
+	var p:Dictionary=current_state().players[player_id]
+	last_hud_room=int(current_state().room)
+	for i in range(4):
+		var skill:String=p.slots[i]
+		var titles:Dictionary={"cleave":"CRESCENT","volley":"VOLLEY","fireball":"CINDER","aegis":"AEGIS","rupture":"RUPTURE","nova":"NOVA","blink":"BLINK","mend":"MEND","summon":"SUMMON"}
+		var b:=touch_button(titles.get(skill,"SKILL "+str(i+1)),"",Vector2(safe.get_center().x-162+i*82,end.y-92),74,queue_action.bind("skill"+str(i)))
+		b.disabled_action=skill==""
+		skill_buttons.append(b)
+	touch_button("DODGE","",end-Vector2(316,100),88,queue_action.bind("dodge"),TEAL)
+	touch_button("STRIKE","",end-Vector2(320,210),84,queue_action.bind("combo"),GOLD)
+	heavy_button=touch_button("BURST","",end-Vector2(218,316),84,queue_action.bind("combo_h"),GOLD)
+	touch_button("INTERACT","",end-Vector2(108,316),80,queue_action.bind("interact"),TEAL)
+	touch_button("TONIC","",Vector2(safe.position.x+12,end.y-316),68,queue_action.bind("potion"),RED)
+	touch_button("REST","",Vector2(safe.position.x+100,end.y-316),68,queue_action.bind("rest"),TEAL)
+	touch_button("PING","",Vector2(safe.position.x+224,end.y-86),60,ping)
+	var titles:Array=["WAYS","CHAINS","BAG","PAUSE"]
+	var callbacks:Array=[show_ways,show_combos,show_inventory,show_pause]
+	if online:titles.insert(3,"FRIENDS");callbacks.insert(3,show_friends)
+	for i in titles.size():button(titles[i],Rect2(end.x-(titles.size()-i)*80,safe.position.y,74,48),callbacks[i])
+	if not online:
+		button("TRAIN" if current_state().room==0 else "SANCTUARY",Rect2(safe.position.x,safe.position.y+119,136,46),training_court if current_state().room==0 else practice_sanctuary)
+		if current_state().room==0:button("MERCHANT",Rect2(safe.position.x+146,safe.position.y+119,136,46),merchant)
+	apply_mobile_layout()
+
+func gauge(pos:Vector2,width:float,value:float,color:Color)->void:
+	draw_style_box(style(Color("08141e"),Color("35545a")),Rect2(pos,Vector2(width,11)))
+	if value>0:draw_style_box(style(color,color.lightened(0.2)),Rect2(pos,Vector2(maxf(3,width*clampf(value,0,1)),11)))
+
+func _draw()->void:
+	var view:Vector2=get_viewport_rect().size
+	if mode=="hub":
+		var factor:float=maxf(view.x/art.get_width(),view.y/art.get_height())
+		var size_value:Vector2=art.get_size()*factor
+		draw_texture_rect(art,Rect2((view-size_value)*0.5,size_value),false)
+		draw_rect(Rect2(0,0,view.x*0.48,view.y),Color(0.025,0.065,0.09,0.82))
+		return
+	if modal!="":return
+	var s:Dictionary=current_state()
+	if not s.players.has(player_id):return
+	var p:Dictionary=s.players[player_id]
+	var layout:Dictionary=layout_metrics()
+	var safe:Rect2=layout.safe
+	var origin:Vector2=safe.position
+	var end:Vector2=safe.end
+	var panel:Rect2=layout.player
+	draw_style_box(style(Color("0c202d",0.95),Color("a68f61")),panel)
+	var portrait:Texture2D=world.portrait_textures.get(p.job)
+	if portrait!=null:draw_texture_rect(portrait,Rect2(origin+Vector2(6,10),Vector2(72,72)),false)
+	write(origin+Vector2(88,23),p.job.to_upper()+"  ·  "+str(int(p.level)),15,GOLD)
+	gauge(origin+Vector2(88,34),198,p.hp/sim.max_hp(p),RED)
+	write(origin+Vector2(92,60),"HP %d / %d"%[int(p.hp),int(sim.max_hp(p))],12,IVORY)
+	gauge(origin+Vector2(88,69),94,p.mana/sim.data.jobs[p.job].mana,Color("72b9df"))
+	gauge(origin+Vector2(192,69),94,p.stamina/sim.data.jobs[p.job].stamina,TEAL)
+	write(origin+Vector2(88,98),"MANA %d"%int(p.mana),11,Color("92c8e4"))
+	write(origin+Vector2(192,98),"ENERGY %d"%int(p.stamina),11,TEAL)
+	var center:Vector2=Vector2(safe.get_center().x,origin.y)
+	var room_name:String=sim.data.rooms[s.room].name.to_upper()
+	var room_width:float=font.get_string_size(room_name,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x
+	write(center+Vector2(-room_width/2,27),room_name,17,GOLD)
+	write(center+Vector2(-96,51),"FLOOR %02d  ·  %s"%[int(s.floor),"PARTY" if online else "TRAINING"],13,TEAL)
+	for i in range(3):draw_arc(center+Vector2(-25+i*24,75),6,0,TAU,32,GOLD if i<int(s.seals) else MUTED,2,true)
+	var map_box:Rect2=layout.map
+	draw_style_box(style(Color("0c1d27",0.88),Color("a68f61",0.7)),map_box)
+	for obstacle in sim.data.rooms[s.room].obstacles:
+		draw_rect(Rect2(map_box.position+(Vector2(obstacle[0],obstacle[1])-SealSimulation.ARENA.position)/SealSimulation.ARENA.size*map_box.size,Vector2(obstacle[2],obstacle[3])/SealSimulation.ARENA.size*map_box.size),Color("63776e"))
+	for enemy in s.enemies:draw_circle(map_box.position+(enemy.pos-SealSimulation.ARENA.position)/SealSimulation.ARENA.size*map_box.size,2,RED,true,-1,true)
+	for ally in s.players.values():draw_circle(map_box.position+(ally.pos-SealSimulation.ARENA.position)/SealSimulation.ARENA.size*map_box.size,3,TEAL,true,-1,true)
+	if s.get("wave_pending",false):write(map_box.position+Vector2(0,130),"NEXT WAVE  %.1fs"%float(s.wave_timer),13,RED)
+	elif s.room>0:write(map_box.position+Vector2(0,130),"WAVE %d / %d"%[int(s.get("wave",1)),int(sim.data.rooms[s.room].waves)],13,GOLD)
+	for boss in s.enemies:
+		if boss.kind=="boss":
+			write(Vector2(center.x-155,origin.y+114),"THE HOLLOW CHOIR · VOICE %d"%int(boss.phase),14,GOLD)
+			gauge(Vector2(center.x-180,origin.y+126),360,boss.hp/boss.max_hp,RED)
+	var line:String=notice if notice_time>0 else (s.log[-1] if s.log.size()>0 else "")
+	if p.dead:line="FALLEN · a nearby ally can revive you with a Soul Thread."
+	if line!="":
+		var visible_line:String=line.left(78)
+		var line_width:float=font.get_string_size(visible_line,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x
+		var line_at:=Vector2(safe.get_center().x-line_width/2,origin.y+187)
+		draw_style_box(style(Color("081925",0.85),Color("42605d",0.5)),Rect2(line_at-Vector2(12,22),Vector2(line_width+24,34)))
+		write(line_at,visible_line,14,TEAL)
+	if p.get("combo_step",0)>0 and float(p.get("combo_window",0))>0:
+		var chain:String=MobileLanguage.pattern(p.get("combo_chain",""))
+		var at:=Vector2(safe.get_center().x-180,end.y-179)
+		write(at,chain,18,GOLD)
+		gauge(at+Vector2(0,12),320,float(p.combo_window)/float(sim.data.combos[p.job].window),GOLD)
+	if aim_engaged:
+		var at:Vector2=visual_pos(player_id,p.pos)+world.position
+		draw_line(at+aim_analog*45,at+aim_analog*145,Color(GOLD,0.5),2,true)
+		draw_arc(at+aim_analog*145,10,0,TAU,48,GOLD,1.5,true)

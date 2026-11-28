@@ -25,7 +25,7 @@ func add_player(id: String, job: String) -> bool:
 	if not data.jobs.has(job) or not data.jobs[job].playable or state.room != 0:
 		return false
 	var j: Dictionary = data.jobs[job]
-	state.players[id] = {"id":id,"job":job,"pos":Vector2(240 + state.players.size() * 50,850),"aim":Vector2.RIGHT,"hp":float(j.hp),"mana":float(j.mana),"stamina":float(j.stamina),"fatigue":0.0,"hunger":100.0,"level":1,"xp":0,"points":3,"skills":{j.ability:1},"slots":[j.ability,"","",""],"cd":{},"attack_cd":0.0,"dodge_cd":0.0,"dodge":0.0,"rest":false,"dead":false,"online":true,"shield":0.0,"shield_time":0.0,"inventory":{"food":3,"potion":3,"resurrection":1,"gold":0},"equipment":{"weapon":j.weapon,"power":0,"charm":"None"},"seq":-1,"contribution":0.0,"revive":0.0,"hit_flash":0.0,"heavy":0.0}
+	state.players[id] = {"id":id,"job":job,"pos":Vector2(240 + state.players.size() * 50,850),"aim":Vector2.RIGHT,"hp":float(j.hp),"mana":float(j.mana),"stamina":float(j.stamina),"fatigue":0.0,"hunger":100.0,"level":1,"xp":0,"points":3,"skills":{j.ability:1},"slots":[j.ability,"","",""],"cd":{},"attack_cd":0.0,"dodge_cd":0.0,"dodge":0.0,"rest":false,"dead":false,"online":true,"shield":0.0,"shield_time":0.0,"inventory":{"food":3,"potion":3,"resurrection":1,"gold":int(data.rules.starting_gold)},"equipment":{"weapon":j.weapon,"power":0,"charm":"None"},"seq":-1,"contribution":0.0,"revive":0.0,"hit_flash":0.0,"heavy":0.0}
 	state.players[id].merge({"combo_step":0,"combo_window":0.0,"combo_buffer":0.0},true)
 	InventorySystem.initialize(state.players[id])
 	ComboSystem.unlock(self,state.players[id])
@@ -141,6 +141,7 @@ func tick(dt: float) -> void:
 			continue
 		for key in ["attack_cd","dodge_cd","dodge","shield_time","hit_flash","heavy"]:
 			p[key] = maxf(0,float(p[key]) - dt)
+		p.resource_delay=maxf(0,float(p.get("resource_delay",0))-dt)
 		p.combo_window=maxf(0,float(p.get("combo_window",0))-dt)
 		p.combo_buffer=maxf(0,float(p.get("combo_buffer",0))-dt)
 		if p.combo_window<=0:
@@ -163,6 +164,7 @@ func tick(dt: float) -> void:
 			combo_attack(p)
 		if action == "dodge" and p.stamina >= data.rules.dodge_cost and p.dodge_cd <= 0:
 			p.stamina -= data.rules.dodge_cost
+			p.resource_delay=float(data.rules.resource_recovery_delay)
 			p.dodge = data.rules.dodge_duration
 			p.dodge_cd = data.rules.dodge_cooldown
 			p.fatigue = minf(100,p.fatigue + 3 * (1 - 0.18 * rank_of(p,"endurance")))
@@ -190,8 +192,8 @@ func tick(dt: float) -> void:
 		var direction: Vector2 = p.aim if p.dodge > 0 else c.move
 		p.pos = move_body(p.pos,direction * speed * (3.2 if p.dodge > 0 else 1.0) * dt)
 		var recovery: float = maxf(0.35,1 - p.fatigue * 0.006) * (0.65 if p.hunger <= 0 else 1)
-		p.stamina = minf(data.jobs[p.job].stamina,p.stamina + 24 * recovery * dt)
-		p.mana = minf(data.jobs[p.job].mana,p.mana + (4 + rank_of(p,"meditation") + (2 if p.job == "Mage" else 0)) * recovery * dt)
+		p.stamina = minf(data.jobs[p.job].stamina,p.stamina + float(data.rules.stamina_recovery) * recovery * dt*(1.0 if p.resource_delay<=0 else 0.0))
+		p.mana = minf(data.jobs[p.job].mana,p.mana + (4 + rank_of(p,"meditation") + (2 if p.job == "Mage" else 0)) * recovery * dt*(1.0 if p.resource_delay<=0 else 0.0))
 		p.hunger = maxf(0,p.hunger - float(data.rules.hunger_per_second) * dt)
 		if state.room == 0:
 			p.hp = minf(max_hp(p),p.hp + 12 * dt)
@@ -254,13 +256,15 @@ func attack_power(p: Dictionary) -> float:
 
 func basic_attack(p: Dictionary, heavy: bool) -> void:
 	var melee: bool = p.job == "Warrior"
-	if heavy and p.stamina < 18:
-		return
-	p.attack_cd = 0.72 if heavy else (0.4 if melee else 0.5)
+	var resource:String="mana" if p.job=="Mage" else "stamina"
+	var cost:float=(13.0 if p.job=="Mage" else 18.0) if heavy else float(data.rules.basic_mana_cost if p.job=="Mage" else data.rules.basic_stamina_cost)
+	if p[resource]<cost:return
+	p[resource]-=cost
+	p.resource_delay=float(data.rules.resource_recovery_delay)
+	p.attack_cd = 0.48 if heavy else (0.26 if melee else 0.32)
 	p.fatigue = minf(100,p.fatigue + (1.2 if heavy else 0.45) * (1 - 0.18 * rank_of(p,"endurance")))
 	var damage := attack_power(p) * (1 + 0.08 * rank_of(p,"precision")) * (1.85 if heavy else 1.0)
 	if heavy:
-		p.stamina -= 18
 		p.heavy = 0.18
 	if melee:
 		# Telegraph is resolved after a short windup, sharing the zone collision path.
@@ -280,6 +284,8 @@ func cast(p: Dictionary, skill: String) -> bool:
 	if s.type != "active" or p.cd.get(skill,0.0) > 0 or p[s.resource] < s.cost or p.dead:
 		return false
 	p[s.resource] -= s.cost
+	p.attack_cd=maxf(p.attack_cd,0.24)
+	p.resource_delay=float(data.rules.resource_recovery_delay)
 	p.cd[skill] = s.cooldown
 	p.fatigue = minf(100,p.fatigue + 1.8 * (1 - 0.18 * rank_of(p,"endurance")))
 	p.rest = false
@@ -408,6 +414,7 @@ func update_enemies(dt: float) -> void:
 		e.flash = maxf(0,e.flash - dt)
 		e.stun = maxf(0,e.stun - dt)
 		e.cooldown -= dt
+		e.attack_time=maxf(0,float(e.get("attack_time",0))-dt)
 		for status in ["root","slow","exposed","burn"]:
 			e[status]=maxf(0,float(e.get(status,0))-dt)
 		if e.burn>0:
@@ -464,15 +471,17 @@ func enemy_combo(e:Dictionary,target:Dictionary)->void:
 	var m:Dictionary=data.monsters[e.kind]
 	var dir:Vector2=e.pos.direction_to(target.pos)
 	var damage:float=float(m.damage)*(1+0.12*(state.floor-1))
-	e.cooldown=3.3 if e.kind=="elite" else 2.8
+	e.cooldown=1.85 if e.kind=="elite" else 1.45
+	e.attack_total=float(m.windup)+0.44
+	e.attack_time=e.attack_total
 	if e.kind=="moth":
 		for i in range(3):
-			state.salvos.append({"enemy":e.id,"pos":e.pos,"aim":dir.rotated((i-1)*0.18),"delay":0.65+i*0.22,"power":damage})
+			state.salvos.append({"enemy":e.id,"pos":e.pos,"aim":dir.rotated((i-1)*0.18),"delay":0.36+i*0.14,"power":damage})
 		fx(e.pos,"danger",0.65,35,"VOLLEY")
 	else:
 		for i in range(3 if e.kind!="skulk" else 2):
 			var at:Vector2=e.pos+dir*(40+i*45)
-			zone(at,78 if e.kind=="elite" else 49,float(m.windup)+i*0.4,damage*(1.25 if i==2 else 0.75),"enemy")
+			zone(at,78 if e.kind=="elite" else 49,float(m.windup)+i*0.22,damage*(1.25 if i==2 else 0.75),"enemy")
 		fx(e.pos,"danger",0.6,35,"BREAK / BREAK / SLAM" if e.kind=="elite" else "ATTACK CHAIN")
 	events.append("warning")
 
@@ -501,7 +510,7 @@ func update_salvos(dt:float)->void:
 		if b.delay<=0:
 			for e in state.enemies:
 				if e.id==b.enemy and e.hp>0 and e.stun<=0:
-					shot(b.pos,b.aim*215,b.power,"enemy",0,0)
+					shot(b.pos,b.aim*350,b.power,"enemy",0,0)
 			state.salvos.erase(b)
 
 func boss_tick(e: Dictionary, target: Dictionary, dt: float) -> void:
@@ -518,22 +527,24 @@ func boss_tick(e: Dictionary, target: Dictionary, dt: float) -> void:
 	if e.cooldown > 0:
 		return
 	e.cycle += 1
-	e.cooldown = 3.4 - phase * 0.35
+	e.attack_total=0.95
+	e.attack_time=0.95
+	e.cooldown = 2.55 - phase * 0.25
 	match e.cycle % 3:
 		0:
 			# A ring with a safe interior: telegraph includes both radii.
-			zone(e.pos,310,1.4,32,"enemy","ring",155)
+			zone(e.pos,310,1.05,32,"enemy","ring",155)
 			message("DEATH KNELL · move inside the ring, or beyond it.")
 		1:
 			for p in state.players.values():
 				if p.online and not p.dead:
-					zone(p.pos,85 + phase * 8,1.2,28,"enemy")
+					zone(p.pos,85 + phase * 8,0.75,28,"enemy")
 			if phase >= 2:
 				zone(target.pos + target.aim * 150,80,1.9,25,"enemy")
 		2:
 			var direction: Vector2 = e.pos.direction_to(target.pos)
 			for i in range(7 + phase * 2):
-				shot(e.pos,direction.rotated((i - (6 + phase * 2) / 2.0) * 0.25) * 145,19,"enemy",0,0)
+				shot(e.pos,direction.rotated((i - (6 + phase * 2) / 2.0) * 0.25) * 230,19,"enemy",0,0)
 			zone(e.pos,105,0.9,24,"enemy")
 	events.append("warning")
 

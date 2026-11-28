@@ -90,7 +90,7 @@ func connect_online(job: String, adventure_id: String) -> Error:
 	if token == "":
 		return ERR_UNAUTHORIZED
 	adventure = adventure_id.strip_edges()
-	pending = {"type":"hello","protocol":1,"token":token,"job":job,"adventure":adventure}
+	pending = {"type":"hello","protocol":2,"token":token,"job":job,"adventure":adventure}
 	socket = WebSocketPeer.new()
 	socket.inbound_buffer_size = 524288
 	socket.outbound_buffer_size = 32768
